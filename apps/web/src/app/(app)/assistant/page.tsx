@@ -168,7 +168,7 @@ export default function AssistantPage() {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2 flex flex-col h-[calc(100vh-11rem)]">
         <div className="mb-3">
-          <h1 className="text-2xl font-bold">FinTrack Asisten AI</h1>
+          <h1 className="p3-title text-2xl sm:text-3xl">FinTrack Asisten AI</h1>
           <p className="text-xs text-[var(--text-secondary)]">
             Semua angka dihitung dari data asli Anda. Perubahan data selalu menunggu konfirmasi Anda.
           </p>
@@ -181,8 +181,8 @@ export default function AssistantPage() {
                 <div
                   className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
-                      : 'border border-border bg-surface-muted'
+                      ? 'bg-gradient-to-r from-[#00D8FF] to-[#4CEBFF] text-[#031233] font-semibold shadow-p3-glow'
+                      : 'border border-border bg-surface-muted/60 backdrop-blur-md'
                   }`}
                 >
                   {m.content || (streaming ? 'Sedang mengetik...' : '')}
@@ -193,7 +193,7 @@ export default function AssistantPage() {
             {pendingActions.map((act) => (
               <div
                 key={act.actionId}
-                className="rounded-xl border-2 border-primary/40 bg-primary/5 p-4 text-sm"
+                className="rounded-xl border border-primary/50 border-l-4 border-l-[#FF1F53] bg-primary/10 backdrop-blur-md p-4 text-sm shadow-p3-glow"
               >
                 <p className="font-semibold text-primary">Konfirmasi Perubahan Data</p>
                 <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">{act.previewSummary}</p>
@@ -270,7 +270,7 @@ export default function AssistantPage() {
       <div className="space-y-4">
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" />
-          <h2 className="text-lg font-bold">Insight Proaktif</h2>
+          <h2 className="p3-title text-lg">Insight Proaktif</h2>
         </div>
         {insights.length === 0 ? (
           <Card>
@@ -280,7 +280,7 @@ export default function AssistantPage() {
           </Card>
         ) : (
           insights.map((ins, i) => (
-            <Card key={i} className={ins.severity === 'warning' ? 'border-amber-500/50' : ''}>
+            <Card key={i} className={ins.severity === 'warning' ? 'border-warning/60 border-l-4 border-l-warning' : 'border-l-4 border-l-primary'}>
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">{ins.type}</p>
               <h3 className="mt-1 font-semibold text-sm">{ins.title}</h3>
               <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">{ins.description}</p>

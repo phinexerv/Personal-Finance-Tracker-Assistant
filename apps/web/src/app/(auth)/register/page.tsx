@@ -30,16 +30,20 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <h1 className="text-2xl font-bold text-center">Buat Akun FinTrack</h1>
-        <p className="mt-1 text-center text-sm text-[var(--text-secondary)]">
-          Mulai catat keuangan dalam hitungan detik
-        </p>
+    <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
+      <Card className="p3-glass-strong w-full max-w-md relative overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#FF1F53] via-[#00D8FF] to-[#52EBFF]" />
+        <div className="pt-2 text-center">
+          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">New Account</p>
+          <h1 className="p3-title text-2xl mt-1">Buat Akun FinTrack</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Mulai catat keuangan dalam hitungan detik
+          </p>
+        </div>
 
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           <div>
-            <label htmlFor="fullName" className="block text-sm font-medium">
+            <label htmlFor="fullName" className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Nama Lengkap
             </label>
             <input
@@ -49,11 +53,11 @@ export default function RegisterPage() {
               minLength={2}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="email" className="block text-sm font-medium">
+            <label htmlFor="email" className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Email
             </label>
             <input
@@ -62,11 +66,11 @@ export default function RegisterPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-sm font-medium">
+            <label htmlFor="password" className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Password
             </label>
             <input
@@ -77,18 +81,18 @@ export default function RegisterPage() {
               placeholder="Min. 8 karakter, huruf besar, kecil & angka"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
             />
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full" size="lg">
+          <Button type="submit" disabled={loading} className="w-full uppercase italic tracking-wide" size="lg">
             {loading ? 'Mendaftarkan...' : 'Daftar'}
           </Button>
         </form>
 
         <p className="mt-5 text-center text-sm text-[var(--text-secondary)]">
           Sudah punya akun?{' '}
-          <Link href="/login" className="font-semibold text-primary hover:underline">
+          <Link href="/login" className="font-bold text-primary hover:underline">
             Masuk
           </Link>
         </p>

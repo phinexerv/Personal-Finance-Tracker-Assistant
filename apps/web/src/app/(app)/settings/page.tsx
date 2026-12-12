@@ -80,10 +80,10 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <h1 className="text-2xl font-bold">Pengaturan & Privasi (UU PDP)</h1>
+      <h1 className="p3-title text-2xl sm:text-3xl">Pengaturan & Privasi (UU PDP)</h1>
 
       <Card>
-        <h2 className="text-base font-semibold">Profil & Preferensi</h2>
+        <h2 className="p3-title text-base">Profil & Preferensi</h2>
         <form onSubmit={handleSave} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs text-[var(--text-secondary)]">Nama Lengkap</label>
@@ -112,7 +112,7 @@ export default function SettingsPage() {
             <div>
               <label className="block text-xs text-[var(--text-secondary)]">Tema Tampilan</label>
               <Button type="button" variant="secondary" onClick={toggleTheme} className="mt-1 w-full">
-                Tema: {theme === 'dark' ? 'Gelap' : 'Terang'}
+                Tema: {theme === 'dark' ? 'Dark Hour (Gelap)' : 'Iwatodai (Terang)'}
               </Button>
             </div>
           </div>
@@ -139,7 +139,7 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="text-base font-semibold">Keamanan & Hak Data (UU PDP)</h2>
+        <h2 className="p3-title text-base">Keamanan & Hak Data (UU PDP)</h2>
         <div className="flex flex-wrap gap-3">
           <Button variant="secondary" onClick={handleExportUuPdp}>
             Ekspor Semua Data (JSON)
@@ -150,8 +150,8 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card className="border-red-500/40">
-        <h2 className="text-base font-semibold text-red-600">Zona Berbahaya — Hapus Akun Permanen</h2>
+      <Card className="border-[#FF1F53]/50 border-l-4 border-l-[#FF1F53]">
+        <h2 className="p3-title text-base text-[#FF3B6B]">Zona Berbahaya — Hapus Akun Permanen</h2>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Seluruh transaksi, dompet, anggaran, target, dan riwayat AI Anda akan dihapus permanen sesuai hak penghapusan UU PDP.
         </p>

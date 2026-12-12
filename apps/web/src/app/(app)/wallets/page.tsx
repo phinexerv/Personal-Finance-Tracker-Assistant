@@ -47,7 +47,7 @@ export default function WalletsPage() {
         type,
         currency: 'IDR',
         initialBalance,
-        color: '#0F766E',
+        color: '#00D8FF',
         icon: 'wallet',
         includeInNetWorth: true,
       });
@@ -81,22 +81,22 @@ export default function WalletsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Dompet & Rekening</h1>
+      <h1 className="p3-title text-2xl sm:text-3xl">Dompet & Rekening</h1>
 
       {wallets.length === 0 ? (
         <EmptyState title="Belum ada dompet" description="Tambahkan rekening bank, e-wallet, atau kas Anda." />
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {wallets.map((w) => (
-            <Card key={w.id}>
+            <Card key={w.id} className="p3-wallet-card">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
-                  {w.type}
+                <span className="inline-block -skew-x-12 bg-primary/20 border border-primary/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-primary">
+                  <span className="inline-block skew-x-12">{w.type}</span>
                 </span>
-                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: w.color }} />
+                <span className="h-3 w-3 rounded-full ring-2 ring-white/30" style={{ backgroundColor: w.color }} />
               </div>
-              <h2 className="mt-1 text-lg font-bold">{w.name}</h2>
-              <p className="mt-3 text-2xl font-bold tabular-nums">
+              <h2 className="mt-2 text-lg font-bold">{w.name}</h2>
+              <p className="mt-3 text-2xl font-extrabold tabular-nums">
                 {formatCurrency(w.currentBalance, w.currency)}
               </p>
             </Card>
@@ -106,7 +106,7 @@ export default function WalletsPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="text-base font-semibold">Tambah Dompet Baru</h2>
+          <h2 className="p3-title text-base">Tambah Dompet Baru</h2>
           <form onSubmit={handleAddWallet} className="mt-4 space-y-3">
             <input
               type="text"
@@ -141,7 +141,7 @@ export default function WalletsPage() {
         </Card>
 
         <Card>
-          <h2 className="text-base font-semibold">Transfer Antar Dompet</h2>
+          <h2 className="p3-title text-base">Transfer Antar Dompet</h2>
           <form onSubmit={handleTransfer} className="mt-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <select

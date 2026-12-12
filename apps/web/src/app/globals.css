@@ -2,44 +2,266 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================================
+ * Persona 3 Reload × Glassmorphism Theme Tokens
+ * Light Mode: Iwatodai Ice Daylight Glass
+ * Dark Mode (Default): Dark Hour / Velvet Ocean Glass
+ * ========================================================= */
+
 :root {
-  --bg: #F8FAFC;
-  --surface: #FFFFFF;
-  --surface-muted: #F1F5F9;
-  --border: #E2E8F0;
-  --text-primary: #0F172A;
-  --text-secondary: #475569;
-  --primary: #0F766E;
-  --primary-hover: #115E59;
-  --primary-fg: #FFFFFF;
-  --income: #16A34A;
-  --expense: #DC2626;
-  --transfer: #2563EB;
-  --warning: #D97706;
+  --bg: #d9f0ff;
+  --surface: rgba(255, 255, 255, 0.62);
+  --surface-strong: rgba(242, 249, 255, 0.84);
+  --surface-muted: rgba(168, 220, 255, 0.36);
+  --input-bg: rgba(255, 255, 255, 0.72);
+  --border: rgba(0, 118, 255, 0.22);
+  --border-strong: rgba(0, 118, 255, 0.44);
+  --glass-highlight: rgba(255, 255, 255, 0.82);
+  --glass-shadow: rgba(9, 46, 128, 0.14);
+  --text-primary: #061a40;
+  --text-secondary: #264c84;
+  --primary: #0066ff;
+  --primary-hover: #0052d4;
+  --primary-fg: #ffffff;
+  --accent: #ff1f53;
+  --income: #059669;
+  --expense: #e11d48;
+  --transfer: #0284c7;
+  --warning: #d97706;
+  --option-bg: #eef7ff;
+  --option-fg: #061a40;
+  color-scheme: light;
 }
 
 .dark {
-  --bg: #0B1120;
-  --surface: #111827;
-  --surface-muted: #1E293B;
-  --border: #334155;
-  --text-primary: #F8FAFC;
-  --text-secondary: #CBD5E1;
-  --primary: #14B8A6;
-  --primary-hover: #2DD4BF;
-  --primary-fg: #042F2E;
-  --income: #22C55E;
-  --expense: #F87171;
-  --transfer: #60A5FA;
-  --warning: #FBBF24;
+  --bg: #040d2b;
+  --surface: rgba(7, 29, 86, 0.46);
+  --surface-strong: rgba(5, 20, 62, 0.78);
+  --surface-muted: rgba(18, 72, 186, 0.34);
+  --input-bg: rgba(4, 16, 52, 0.62);
+  --border: rgba(72, 224, 255, 0.24);
+  --border-strong: rgba(0, 216, 255, 0.56);
+  --glass-highlight: rgba(186, 244, 255, 0.24);
+  --glass-shadow: rgba(1, 8, 30, 0.58);
+  --text-primary: #f2faff;
+  --text-secondary: #98d4ff;
+  --primary: #00d8ff;
+  --primary-hover: #52ebff;
+  --primary-fg: #031233;
+  --accent: #ff1f53;
+  --income: #2bffb7;
+  --expense: #ff3b6b;
+  --transfer: #52b7ff;
+  --warning: #fde047;
+  --option-bg: #071b4f;
+  --option-fg: #f2faff;
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
 }
 
 body {
   background-color: var(--bg);
   color: var(--text-primary);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  overflow-x: hidden;
+}
+
+/* Fixed Persona 3 Reload Atmospheric Ocean / Dark Hour Backdrop */
+.p3-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  background:
+    radial-gradient(62% 52% at 88% 4%, rgba(0, 216, 255, 0.42) 0%, rgba(0, 140, 255, 0.14) 48%, transparent 74%),
+    radial-gradient(50% 48% at 12% 92%, rgba(0, 102, 255, 0.28) 0%, transparent 70%),
+    linear-gradient(148deg, #e7f6ff 0%, #c8e9ff 44%, #a8dbff 100%);
+  transition: background 0.35s ease;
+}
+
+.dark .p3-backdrop {
+  background:
+    radial-gradient(64% 52% at 86% 2%, rgba(0, 232, 255, 0.44) 0%, rgba(16, 124, 255, 0.22) 42%, transparent 72%),
+    radial-gradient(52% 48% at 6% 88%, rgba(28, 84, 238, 0.38) 0%, rgba(7, 26, 86, 0.18) 54%, transparent 78%),
+    radial-gradient(36% 28% at 52% 48%, rgba(0, 196, 255, 0.12) 0%, transparent 70%),
+    linear-gradient(155deg, #02081f 0%, #05184c 36%, #0a2f8f 74%, #0d4ad1 100%);
+}
+
+/* Diagonal P3R Light Rays & Geometric Shards */
+.p3-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  background:
+    repeating-linear-gradient(
+      -26deg,
+      rgba(255, 255, 255, 0.05) 0px,
+      rgba(255, 255, 255, 0.05) 2px,
+      transparent 2px,
+      transparent 68px
+    );
+  mask-image: radial-gradient(ellipse at 80% 18%, black 15%, transparent 75%);
+}
+
+.p3-backdrop::after {
+  content: '';
+  position: absolute;
+  top: -120px;
+  right: -80px;
+  width: 580px;
+  height: 580px;
+  background: conic-gradient(
+    from 195deg at 50% 50%,
+    rgba(0, 236, 255, 0.24),
+    rgba(255, 255, 255, 0.08),
+    rgba(12, 92, 255, 0.18),
+    transparent 65%
+  );
+  filter: blur(42px);
+  border-radius: 9999px;
+}
+
+/* Glassmorphism Panels */
+.p3-glass {
+  background: var(--surface);
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 12px 34px -10px var(--glass-shadow),
+    inset 0 1px 0 0 var(--glass-highlight);
+}
+
+.p3-glass-strong {
+  background: var(--surface-strong);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid var(--border);
+  box-shadow:
+    0 18px 44px -12px var(--glass-shadow),
+    inset 0 1px 0 0 var(--glass-highlight);
+}
+
+/* Persona 3 Reload Slanted Display Title & Active Menu Slash */
+.p3-title {
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.p3-nav-active {
+  position: relative;
+  color: #041336 !important;
+  font-weight: 800;
+}
+
+.dark .p3-nav-active {
+  color: #031233 !important;
+}
+
+.p3-nav-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0.55rem;
+  transform: skewX(-12deg);
+  background: linear-gradient(95deg, #ffffff 0%, #6cf0ff 56%, #00d8ff 100%);
+  box-shadow:
+    -4px 0 0 0 #ff1f53,
+    0 6px 20px -4px rgba(0, 216, 255, 0.55);
+}
+
+/* Persona 3 Reload "Current Wallet" Crisp Highlight Card */
+.p3-wallet-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.p3-wallet-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: -28px;
+  width: 96px;
+  height: 100%;
+  transform: skewX(-18deg);
+  background: linear-gradient(180deg, rgba(0, 216, 255, 0.24), rgba(255, 31, 83, 0.14));
+  pointer-events: none;
+}
+
+/* Persona 3 Reload Angled HP/SP Progress Gauge */
+.p3-gauge-track {
+  transform: skewX(-16deg);
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.p3-gauge-fill {
+  height: 100%;
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 12px rgba(0, 216, 255, 0.45);
+}
+
+/* Translucent Glass Form Controls */
+@layer base {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    background-color: var(--input-bg) !important;
+    border-color: var(--border);
+    color: var(--text-primary);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(0, 216, 255, 0.2);
+  }
+
+  option {
+    background-color: var(--option-bg);
+    color: var(--option-fg);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.7;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Sleek P3 Cyan Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 216, 255, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 216, 255, 0.52);
 }

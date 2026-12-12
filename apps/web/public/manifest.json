@@ -4,8 +4,8 @@
   "description": "Asisten Keuangan Pribadi berbasis AI untuk mencatat transaksi, anggaran, dan target tabungan.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#0F766E",
+  "background_color": "#040D2B",
+  "theme_color": "#00D8FF",
   "lang": "id-ID",
   "icons": [
     {

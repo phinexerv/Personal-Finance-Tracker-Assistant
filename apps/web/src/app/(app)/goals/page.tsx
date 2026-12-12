@@ -44,7 +44,7 @@ export default function GoalsPage() {
         currency: 'IDR',
         deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null,
         icon: 'target',
-        color: '#0F766E',
+        color: '#00D8FF',
       });
       toast('Target tabungan dibuat!', 'success');
       setName('');
@@ -72,14 +72,14 @@ export default function GoalsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Target Tabungan (Goals)</h1>
+        <h1 className="p3-title text-2xl sm:text-3xl">Target Tabungan (Goals)</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Rencanakan dana darurat, liburan, atau DP rumah dengan saran setoran bulanan otomatis
         </p>
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold">Buat Target Baru</h2>
+        <h2 className="p3-title text-base">Buat Target Baru</h2>
         <form onSubmit={handleCreateGoal} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
           <input
             type="text"
@@ -116,16 +116,16 @@ export default function GoalsPage() {
             <Card key={g.id}>
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-bold">{g.name}</h3>
-                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                <span className="rounded-full border border-primary/40 bg-primary/15 px-2.5 py-0.5 text-xs font-bold text-primary">
                   {g.progressPercentage}%
                 </span>
               </div>
               <p className="mt-2 text-sm tabular-nums">
                 {formatCurrency(g.currentAmount, g.currency)} / {formatCurrency(g.targetAmount, g.currency)}
               </p>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div className="p3-gauge-track mt-2.5 h-3 w-full">
                 <div
-                  className="h-full rounded-full bg-primary"
+                  className="p3-gauge-fill bg-gradient-to-r from-[#0099FF] via-[#00D8FF] to-[#2BFFB7]"
                   style={{ width: `${Math.min(100, g.progressPercentage)}%` }}
                 />
               </div>

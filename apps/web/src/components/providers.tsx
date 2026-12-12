@@ -19,18 +19,13 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
     const saved = window.localStorage.getItem('fintrack_theme');
-    const initial =
-      saved === 'dark' || saved === 'light'
-        ? saved
-        : window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light';
+    const initial = saved === 'dark' || saved === 'light' ? saved : 'dark';
     setTheme(initial);
     document.documentElement.classList.toggle('dark', initial === 'dark');
   }, []);
@@ -59,17 +54,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed right-4 top-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+        className="fixed right-4 top-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-xl border px-4 py-3 text-sm font-medium shadow-lg transition-all ${
+            className={`pointer-events-auto p3-glass-strong rounded-xl border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
               t.variant === 'error'
-                ? 'border-red-500/30 bg-red-600 text-white'
+                ? 'border-l-[#FF1F53] text-white bg-[#4A0B24]/85'
                 : t.variant === 'success'
-                  ? 'border-emerald-500/30 bg-emerald-700 text-white'
-                  : 'border-border bg-surface text-[var(--text-primary)]'
+                  ? 'border-l-[#2BFFB7] text-[var(--text-primary)]'
+                  : 'border-l-primary text-[var(--text-primary)]'
             }`}
           >
             {t.title}

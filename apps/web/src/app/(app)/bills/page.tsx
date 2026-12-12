@@ -64,10 +64,10 @@ export default function BillsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Tagihan & Pengingat</h1>
+      <h1 className="p3-title text-2xl sm:text-3xl">Tagihan & Pengingat</h1>
 
       <Card>
-        <h2 className="text-base font-semibold">Tambah Tagihan Rutin</h2>
+        <h2 className="p3-title text-base">Tambah Tagihan Rutin</h2>
         <form onSubmit={handleCreate} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
           <input
             type="text"
@@ -126,7 +126,7 @@ export default function BillsPage() {
                     Tandai Lunas
                   </Button>
                 ) : (
-                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="rounded-full border border-income/40 bg-income/15 px-2.5 py-0.5 text-xs font-bold text-income">
                     Lunas
                   </span>
                 )}

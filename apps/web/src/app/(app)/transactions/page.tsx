@@ -53,7 +53,7 @@ export default function TransactionsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold">Riwayat Transaksi</h1>
+        <h1 className="p3-title text-2xl sm:text-3xl">Riwayat Transaksi</h1>
         <p className="text-sm text-[var(--text-secondary)]">Cari, filter, dan kelola seluruh transaksi Anda</p>
       </div>
 
@@ -93,7 +93,7 @@ export default function TransactionsPage() {
       ) : (
         <Card className="p-0 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-surface-muted text-xs uppercase text-[var(--text-secondary)]">
+            <thead className="border-b border-border bg-surface-muted/60 text-xs font-bold uppercase tracking-wider text-primary">
               <tr>
                 <th className="px-4 py-3">Tanggal</th>
                 <th className="px-4 py-3">Keterangan</th>

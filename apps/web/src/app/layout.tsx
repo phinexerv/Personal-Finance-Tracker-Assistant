@@ -10,15 +10,16 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0F766E',
+  themeColor: '#05184C',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" suppressHydrationWarning>
-      <body className="font-sans antialiased">
+    <html lang="id" className="dark" suppressHydrationWarning>
+      <body className="font-sans antialiased selection:bg-primary/30 selection:text-white">
+        <div className="p3-backdrop" aria-hidden="true" />
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

@@ -100,14 +100,14 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Laporan & Import Mutasi Bank</h1>
+        <h1 className="p3-title text-2xl sm:text-3xl">Laporan & Import Mutasi Bank</h1>
         <p className="text-sm text-[var(--text-secondary)]">
           Ekspor laporan keuangan ke CSV/PDF atau impor mutasi rekening CSV dengan deteksi duplikat
         </p>
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold">Ekspor Laporan Keuangan</h2>
+        <h2 className="p3-title text-base">Ekspor Laporan Keuangan</h2>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div>
             <label className="block text-xs text-[var(--text-secondary)]">Dari Tanggal</label>
@@ -137,7 +137,7 @@ export default function ReportsPage() {
       </Card>
 
       <Card>
-        <h2 className="text-base font-semibold">Import CSV Mutasi Bank</h2>
+        <h2 className="p3-title text-base">Import CSV Mutasi Bank</h2>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Unggah mutasi bank (.csv), petakan kolomnya, dan transaksi yang sudah pernah masuk akan otomatis dilewati.
         </p>
@@ -222,7 +222,7 @@ export default function ReportsPage() {
           )}
 
           {importSummary && (
-            <div className="rounded-lg bg-emerald-500/10 p-4 text-sm">
+            <div className="rounded-xl border border-income/40 bg-income/10 p-4 text-sm">
               Berhasil mengimpor <strong>{String(importSummary.importedRows ?? 0)}</strong> transaksi baru,
               melewati <strong>{String(importSummary.duplicateRows ?? 0)}</strong> duplikat, dan{' '}
               <strong>{String(importSummary.failedRows ?? 0)}</strong> baris gagal.

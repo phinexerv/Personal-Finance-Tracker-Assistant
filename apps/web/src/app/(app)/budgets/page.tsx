@@ -61,7 +61,7 @@ export default function BudgetsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Anggaran Bulanan</h1>
+          <h1 className="p3-title text-2xl sm:text-3xl">Anggaran Bulanan</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Pantau batas pengeluaran per kategori dengan peringatan di 80% dan 100%
           </p>
@@ -88,7 +88,7 @@ export default function BudgetsPage() {
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold">Atur / Perbarui Anggaran</h2>
+        <h2 className="p3-title text-base">Atur / Perbarui Anggaran</h2>
         <form onSubmit={handleSave} className="mt-3 flex flex-wrap gap-3">
           <select
             value={categoryId}
@@ -126,12 +126,12 @@ export default function BudgetsPage() {
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold">{b.category.name}</h3>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${
                     b.level === 'EXCEEDED_100'
-                      ? 'bg-red-500/15 text-red-600'
+                      ? 'bg-[#FF1F53]/20 text-[#FF5C84] border border-[#FF1F53]/40'
                       : b.level === 'WARNING_80'
-                        ? 'bg-amber-500/15 text-amber-600'
-                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-warning/20 text-warning border border-warning/40'
+                        : 'bg-income/15 text-income border border-income/30'
                   }`}
                 >
                   {b.level === 'EXCEEDED_100'
@@ -145,14 +145,14 @@ export default function BudgetsPage() {
                 <span>Terpakai: {formatCurrency(b.spent, b.currency)}</span>
                 <span>Batas: {formatCurrency(b.limit, b.currency)}</span>
               </div>
-              <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-surface-muted">
+              <div className="p3-gauge-track mt-2.5 h-3 w-full">
                 <div
-                  className={`h-full rounded-full ${
+                  className={`p3-gauge-fill ${
                     b.level === 'EXCEEDED_100'
-                      ? 'bg-red-600'
+                      ? 'bg-gradient-to-r from-[#FF1F53] to-[#FF6B8B]'
                       : b.level === 'WARNING_80'
-                        ? 'bg-amber-500'
-                        : 'bg-primary'
+                        ? 'bg-gradient-to-r from-[#F59E0B] to-[#FDE047]'
+                        : 'bg-gradient-to-r from-[#00A3FF] to-[#00E5FF]'
                   }`}
                   style={{ width: `${Math.min(100, b.percentage)}%` }}
                 />

@@ -27,15 +27,18 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <h1 className="text-xl font-bold">Lupa Password</h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Masukkan email akun Anda untuk menerima tautan reset password.
-        </p>
+    <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
+      <Card className="p3-glass-strong w-full max-w-md relative overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#FF1F53] via-[#00D8FF] to-[#52EBFF]" />
+        <div className="pt-2">
+          <h1 className="p3-title text-xl">Lupa Password</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Masukkan email akun Anda untuk menerima tautan reset password.
+          </p>
+        </div>
 
         {sent ? (
-          <div className="mt-4 rounded-lg bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">
+          <div className="mt-4 rounded-xl border border-income/40 bg-income/10 p-4 text-sm text-income">
             Jika email terdaftar, tautan reset password telah dikirim. Cek kotak masuk Anda.
           </div>
         ) : (
@@ -46,16 +49,16 @@ export default function ForgotPasswordPage() {
               placeholder="nama@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
             />
-            <Button type="submit" disabled={loading} className="w-full">
+            <Button type="submit" disabled={loading} className="w-full uppercase italic tracking-wide">
               {loading ? 'Mengirim...' : 'Kirim Tautan Reset'}
             </Button>
           </form>
         )}
 
         <p className="mt-4 text-center text-sm">
-          <Link href="/login" className="text-primary hover:underline">
+          <Link href="/login" className="font-semibold text-primary hover:underline">
             Kembali ke halaman masuk
           </Link>
         </p>
