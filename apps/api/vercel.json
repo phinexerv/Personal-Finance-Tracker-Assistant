@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "pnpm install --prod=false",
   "buildCommand": "cd ../.. && pnpm turbo run build --filter=@fintrack/api",
   "outputDirectory": "public",
   "rewrites": [
