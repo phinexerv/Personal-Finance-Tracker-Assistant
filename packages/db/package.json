@@ -1,0 +1,41 @@
+{
+  "name": "@fintrack/db",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "prisma": {
+    "schema": "./prisma/schema.prisma",
+    "seed": "tsx prisma/seed.ts"
+  },
+  "scripts": {
+    "build": "node scripts/run-with-env.mjs prisma generate && tsc -p tsconfig.json",
+    "typecheck": "node scripts/run-with-env.mjs prisma generate && tsc -p tsconfig.json --noEmit",
+    "db:validate": "node scripts/run-with-env.mjs prisma validate",
+    "db:generate": "node scripts/run-with-env.mjs prisma generate",
+    "db:migrate": "node scripts/run-with-env.mjs prisma migrate dev",
+    "db:migrate:deploy": "node scripts/run-with-env.mjs prisma migrate deploy",
+    "db:push": "node scripts/run-with-env.mjs prisma db push",
+    "db:seed": "node scripts/run-with-env.mjs tsx prisma/seed.ts",
+    "db:studio": "node scripts/run-with-env.mjs prisma studio",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\""
+  },
+  "dependencies": {
+    "@fintrack/shared": "workspace:*",
+    "@prisma/client": "^6.3.1",
+    "bcryptjs": "^2.4.3"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^22.10.5",
+    "prisma": "^6.3.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

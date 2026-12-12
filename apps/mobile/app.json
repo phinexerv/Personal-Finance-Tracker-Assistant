@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "FinTrack Assistant",
+    "slug": "fintrack-assistant",
+    "scheme": "fintrack",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "id.fintrack.assistant",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Gunakan Face ID untuk melindungi data keuangan Anda di FinTrack.",
+        "NSCameraUsageDescription": "Gunakan kamera untuk memindai struk belanja secara otomatis."
+      }
+    },
+    "android": {
+      "package": "id.fintrack.assistant",
+      "permissions": ["USE_BIOMETRIC", "CAMERA"]
+    },
+    "plugins": ["expo-router", "expo-secure-store"]
+  }
+}

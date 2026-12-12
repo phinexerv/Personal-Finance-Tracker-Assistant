@@ -1,0 +1,38 @@
+name: FinTrack CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://fintrack:fintrack_dev_password@localhost:5432/fintrack?schema=public
+      JWT_ACCESS_SECRET: ci-test-access-secret-key-at-least-32-chars
+      JWT_REFRESH_SECRET: ci-test-refresh-secret-key-at-least-32-chars
+      DATA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      AI_PROVIDER: mock
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Validate Prisma schema
+        run: pnpm db:validate
+      - name: Build packages & apps
+        run: pnpm build
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Run tests
+        run: pnpm test

@@ -1,0 +1,17 @@
+{
+  "name": "FinTrack Assistant",
+  "short_name": "FinTrack",
+  "description": "Asisten Keuangan Pribadi berbasis AI untuk mencatat transaksi, anggaran, dan target tabungan.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,0 +1,418 @@
+import type {
+  ApiResponse,
+  AssistantSseEvent,
+  CreateAccountInput,
+  CreateBillInput,
+  CreateCategoryInput,
+  CreateGoalContributionInput,
+  CreateGoalInput,
+  CreateTransactionInput,
+  CreateTransferInput,
+  LoginInput,
+  PaginationMeta,
+  RegisterInput,
+  UpdateSettingsInput,
+  UpsertBudgetInput,
+} from '@fintrack/shared';
+
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn?: string;
+}
+
+export interface TokenStorage {
+  getTokens(): Promise<AuthTokens | null> | AuthTokens | null;
+  setTokens(tokens: AuthTokens | null): Promise<void> | void;
+}
+
+export class ApiClientError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly details?: Array<{ field?: string; message: string }>,
+  ) {
+    super(message);
+    this.name = 'ApiClientError';
+  }
+}
+
+export interface FinTrackClientConfig {
+  baseUrl: string;
+  tokenStorage: TokenStorage;
+  onUnauthorized?: () => void;
+}
+
+export class FinTrackApiClient {
+  private readonly baseUrl: string;
+  private readonly storage: TokenStorage;
+  private readonly onUnauthorized?: () => void;
+
+  constructor(config: FinTrackClientConfig) {
+    this.baseUrl = config.baseUrl.replace(/\/$/, '');
+    this.storage = config.tokenStorage;
+    this.onUnauthorized = config.onUnauthorized;
+  }
+
+  private async request<T>(
+    path: string,
+    init: RequestInit = {},
+    allowRetry = true,
+  ): Promise<{ data: T; meta?: PaginationMeta }> {
+    const tokens = await this.storage.getTokens();
+    const headers = new Headers(init.headers);
+    if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (tokens?.accessToken) {
+      headers.set('Authorization', `Bearer ${tokens.accessToken}`);
+    }
+
+    const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+
+    if (res.status === 401 && allowRetry && tokens?.refreshToken) {
+      const refreshed = await this.tryRefresh(tokens.refreshToken);
+      if (refreshed) {
+        return this.request<T>(path, init, false);
+      }
+      await this.storage.setTokens(null);
+      this.onUnauthorized?.();
+    }
+
+    const json = (await res.json()) as ApiResponse<T, PaginationMeta>;
+    if (!res.ok || !json.success) {
+      const err = !json.success ? json.error : { code: 'HTTP_ERROR', message: res.statusText };
+      throw new ApiClientError(res.status, err.code, err.message, err.details);
+    }
+
+    return { data: json.data, meta: json.meta };
+  }
+
+  private async tryRefresh(refreshToken: string): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.baseUrl}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) return false;
+      const json = (await res.json()) as ApiResponse<{ tokens: AuthTokens }>;
+      if (!json.success) return false;
+      await this.storage.setTokens(json.data.tokens);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ---- AUTH ----
+  async register(input: RegisterInput) {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/register',
+      { method: 'POST', body: JSON.stringify(input) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
+  async login(input: LoginInput) {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify(input) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
+  async logout() {
+    const tokens = await this.storage.getTokens();
+    if (tokens?.refreshToken) {
+      await this.request('/auth/logout', {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+      }).catch(() => undefined);
+    }
+    await this.storage.setTokens(null);
+  }
+
+  async logoutAll() {
+    const res = await this.request<{ message: string }>('/auth/logout-all', { method: 'POST' });
+    await this.storage.setTokens(null);
+    return res.data;
+  }
+
+  forgotPassword(email: string) {
+    return this.request<{ message: string }>(
+      '/auth/forgot-password',
+      { method: 'POST', body: JSON.stringify({ email }) },
+      false,
+    ).then((r) => r.data);
+  }
+
+  getMe() {
+    return this.request<Record<string, unknown>>('/auth/me').then((r) => r.data);
+  }
+
+  // ---- ACCOUNTS ----
+  getAccounts(includeArchived = false) {
+    return this.request<{
+      accounts: Array<Record<string, unknown>>;
+      totalsByCurrency: Record<string, string>;
+    }>(`/accounts?includeArchived=${includeArchived}`).then((r) => r.data);
+  }
+
+  createAccount(input: CreateAccountInput) {
+    return this.request<Record<string, unknown>>('/accounts', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteAccount(id: string) {
+    return this.request<{ deleted: boolean }>(`/accounts/${id}`, { method: 'DELETE' }).then(
+      (r) => r.data,
+    );
+  }
+
+  // ---- CATEGORIES ----
+  getCategories(type?: 'INCOME' | 'EXPENSE') {
+    const qs = type ? `?type=${type}` : '';
+    return this.request<Array<Record<string, unknown>>>(`/categories${qs}`).then((r) => r.data);
+  }
+
+  createCategory(input: CreateCategoryInput) {
+    return this.request<Record<string, unknown>>('/categories', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  // ---- TRANSACTIONS & TRANSFERS ----
+  getTransactions(params: Record<string, string | number | undefined> = {}) {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') sp.set(k, String(v));
+    }
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.request<Array<Record<string, unknown>>>(`/transactions${qs}`);
+  }
+
+  createTransaction(input: CreateTransactionInput) {
+    return this.request<Record<string, unknown>>('/transactions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteTransaction(id: string) {
+    return this.request<{ deleted: boolean }>(`/transactions/${id}`, { method: 'DELETE' }).then(
+      (r) => r.data,
+    );
+  }
+
+  createTransfer(input: CreateTransferInput) {
+    return this.request<Record<string, unknown>>('/transactions/transfer', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  // ---- BUDGETS ----
+  getBudgets(month?: number, year?: number) {
+    const sp = new URLSearchParams();
+    if (month) sp.set('month', String(month));
+    if (year) sp.set('year', String(year));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.request<Array<Record<string, unknown>>>(`/budgets${qs}`).then((r) => r.data);
+  }
+
+  upsertBudget(input: UpsertBudgetInput) {
+    return this.request<Record<string, unknown>>('/budgets', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  // ---- GOALS ----
+  getGoals() {
+    return this.request<Array<Record<string, unknown>>>('/goals').then((r) => r.data);
+  }
+
+  createGoal(input: CreateGoalInput) {
+    return this.request<Record<string, unknown>>('/goals', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  addGoalContribution(goalId: string, input: CreateGoalContributionInput) {
+    return this.request<Record<string, unknown>>(`/goals/${goalId}/contributions`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  // ---- BILLS ----
+  getBills() {
+    return this.request<Array<Record<string, unknown>>>('/bills').then((r) => r.data);
+  }
+
+  createBill(input: CreateBillInput) {
+    return this.request<Record<string, unknown>>('/bills', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  payBill(id: string, body: { accountId?: string; categoryId?: string } = {}) {
+    return this.request<Record<string, unknown>>(`/bills/${id}/pay`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }).then((r) => r.data);
+  }
+
+  // ---- REPORTS & IMPORTS ----
+  getDashboard(month?: number, year?: number) {
+    const sp = new URLSearchParams();
+    if (month) sp.set('month', String(month));
+    if (year) sp.set('year', String(year));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.request<Record<string, unknown>>(`/reports/dashboard${qs}`).then((r) => r.data);
+  }
+
+  getExportUrl(format: 'csv' | 'pdf', params: Record<string, string | undefined> = {}): string {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v) sp.set(k, v);
+    }
+    return `${this.baseUrl}/reports/export/${format}${sp.toString() ? `?${sp.toString()}` : ''}`;
+  }
+
+  previewCsvImport(formData: FormData) {
+    return this.request<Record<string, unknown>>('/imports/csv/preview', {
+      method: 'POST',
+      body: formData,
+    }).then((r) => r.data);
+  }
+
+  commitCsvImport(formData: FormData) {
+    return this.request<Record<string, unknown>>('/imports/csv/commit', {
+      method: 'POST',
+      body: formData,
+    }).then((r) => r.data);
+  }
+
+  // ---- AI ASSISTANT ----
+  getConversations() {
+    return this.request<Array<Record<string, unknown>>>('/assistant/conversations').then(
+      (r) => r.data,
+    );
+  }
+
+  getConversationMessages(conversationId: string) {
+    return this.request<Record<string, unknown>>(
+      `/assistant/conversations/${conversationId}/messages`,
+    ).then((r) => r.data);
+  }
+
+  getProactiveInsights() {
+    return this.request<Record<string, unknown>>('/assistant/insights').then((r) => r.data);
+  }
+
+  confirmAssistantAction(actionId: string) {
+    return this.request<Record<string, unknown>>(`/assistant/actions/${actionId}/confirm`, {
+      method: 'POST',
+    }).then((r) => r.data);
+  }
+
+  rejectAssistantAction(actionId: string) {
+    return this.request<Record<string, unknown>>(`/assistant/actions/${actionId}/reject`, {
+      method: 'POST',
+    }).then((r) => r.data);
+  }
+
+  ocrReceipt(formData: FormData) {
+    return this.request<Record<string, unknown>>('/assistant/ocr-receipt', {
+      method: 'POST',
+      body: formData,
+    }).then((r) => r.data);
+  }
+
+  async streamAssistantChat(
+    input: { conversationId?: string; message: string },
+    onEvent: (event: AssistantSseEvent) => void,
+  ): Promise<void> {
+    const tokens = await this.storage.getTokens();
+    const res = await fetch(`${this.baseUrl}/assistant/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(tokens?.accessToken ? { Authorization: `Bearer ${tokens.accessToken}` } : {}),
+      },
+      body: JSON.stringify(input),
+    });
+
+    if (!res.ok) {
+      throw new ApiClientError(res.status, 'CHAT_ERROR', 'Gagal terhubung ke FinTrack Assistant');
+    }
+
+    if (!res.body) {
+      const text = await res.text();
+      this.parseSseChunk(text, onEvent);
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split('\n\n');
+      buffer = parts.pop() ?? '';
+      for (const block of parts) {
+        this.parseSseChunk(block, onEvent);
+      }
+    }
+    if (buffer.trim()) {
+      this.parseSseChunk(buffer, onEvent);
+    }
+  }
+
+  private parseSseChunk(block: string, onEvent: (event: AssistantSseEvent) => void): void {
+    for (const line of block.split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      const raw = line.slice(5).trim();
+      if (!raw) continue;
+      try {
+        onEvent(JSON.parse(raw) as AssistantSseEvent);
+      } catch {
+        // abaikan event malformed
+      }
+    }
+  }
+
+  // ---- SETTINGS ----
+  getSettings() {
+    return this.request<Record<string, unknown>>('/settings').then((r) => r.data);
+  }
+
+  updateSettings(input: UpdateSettingsInput) {
+    return this.request<Record<string, unknown>>('/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteAccountPermanently(confirmationText: string, password?: string) {
+    return this.request<{ deleted: boolean; message: string }>('/settings/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ confirmationText, password }),
+    }).then((r) => r.data);
+  }
+}
