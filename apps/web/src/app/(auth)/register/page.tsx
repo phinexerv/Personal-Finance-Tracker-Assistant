@@ -31,11 +31,10 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
-      <Card className="p3-glass-strong w-full max-w-md relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#FF1F53] via-[#00D8FF] to-[#52EBFF]" />
-        <div className="pt-2 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">New Account</p>
-          <h1 className="p3-title text-2xl mt-1">Buat Akun FinTrack</h1>
+      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
+        <div className="pt-1 text-center">
+          <p className="text-xs font-semibold text-primary">Buat Akun Baru</p>
+          <h1 className="ios-title text-2xl mt-1">Daftar FinTrack</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Mulai catat keuangan dalam hitungan detik
           </p>
@@ -85,7 +84,7 @@ export default function RegisterPage() {
             />
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full uppercase italic tracking-wide" size="lg">
+          <Button type="submit" disabled={loading} className="w-full" size="lg">
             {loading ? 'Mendaftarkan...' : 'Daftar'}
           </Button>
         </form>

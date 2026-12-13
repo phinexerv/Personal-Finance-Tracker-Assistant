@@ -23,13 +23,29 @@ const config: Config = {
         warning: 'var(--warning)',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"SF Pro Display"',
+          '"SF Pro Text"',
+          '"Plus Jakarta Sans"',
+          'Inter',
+          'system-ui',
+          'sans-serif',
+        ],
+        mono: ['"SF Mono"', '"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       boxShadow: {
-        glass: '0 10px 36px -8px var(--glass-shadow), inset 0 1px 0 0 var(--glass-highlight)',
-        'p3-glow': '0 0 24px -4px rgba(0, 216, 255, 0.45)',
-        'p3-crimson': '0 0 22px -4px rgba(255, 31, 83, 0.5)',
+        glass:
+          '0 18px 42px -16px var(--glass-shadow), inset 0 1px 1px 0 var(--glass-highlight)',
+        'ios-glow':
+          '0 10px 28px -6px rgba(10, 132, 255, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.5)',
+        'ios-crimson':
+          '0 10px 26px -6px rgba(255, 59, 48, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+        'p3-glow':
+          '0 10px 28px -6px rgba(10, 132, 255, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+        'p3-crimson':
+          '0 10px 26px -6px rgba(255, 59, 48, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
       },
     },
   },

@@ -148,10 +148,11 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
         aria-expanded={open}
         aria-haspopup="listbox"
         className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-all',
-          'bg-[var(--input-bg)] border-[var(--border)] text-[var(--text-primary)]',
+          'flex w-full items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition-all',
+          'bg-[var(--input-bg)] border-[var(--border)] text-[var(--text-primary)] backdrop-blur-lg',
+          'shadow-[inset_0_1px_2px_rgba(0,0,0,0.08),inset_0_-1px_0_rgba(255,255,255,0.16)]',
           'hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--primary)]',
-          open && 'border-[var(--primary)] ring-2 ring-primary/20',
+          open && 'border-[var(--primary)] ring-2 ring-primary/25',
         )}
       >
         {selected ? (
@@ -216,7 +217,7 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
       {open && (
         <div
           role="listbox"
-          className="p3-glass-strong absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-xl border border-[var(--border-strong)] shadow-2xl"
+          className="ios-glass-strong absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl shadow-2xl"
         >
           {/* Search Bar */}
           <div className="border-b border-[var(--border)] p-2.5">
@@ -258,10 +259,10 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                     setActiveCategory('ALL');
                   }}
                   className={cn(
-                    'rounded-lg px-2 py-1.5 text-xs font-bold transition-all',
+                    'rounded-xl px-2 py-1.5 text-xs font-semibold transition-all',
                     activeTab === tab.id
-                      ? 'bg-primary text-[var(--primary-fg)] shadow-sm'
-                      : 'bg-surface-muted/60 text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      ? 'bg-primary text-white shadow-ios-glow'
+                      : 'bg-surface-muted/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
                   )}
                 >
                   {tab.label}

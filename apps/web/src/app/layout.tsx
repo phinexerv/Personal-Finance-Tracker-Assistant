@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#05184C',
+  themeColor: '#070B18',
   width: 'device-width',
   initialScale: 1,
 };
@@ -19,7 +19,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id" className="dark" suppressHydrationWarning>
       <body className="font-sans antialiased selection:bg-primary/30 selection:text-white">
-        <div className="p3-backdrop" aria-hidden="true" />
+        <div className="ios-backdrop" aria-hidden="true">
+          <div className="ios-orb ios-orb-1" />
+          <div className="ios-orb ios-orb-2" />
+          <div className="ios-orb ios-orb-3" />
+          <div className="ios-orb ios-orb-4" />
+        </div>
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

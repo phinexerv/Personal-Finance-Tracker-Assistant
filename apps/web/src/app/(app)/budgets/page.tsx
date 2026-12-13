@@ -128,7 +128,7 @@ export default function BudgetsPage() {
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${
                     b.level === 'EXCEEDED_100'
-                      ? 'bg-[#FF1F53]/20 text-[#FF5C84] border border-[#FF1F53]/40'
+                      ? 'bg-expense/20 text-expense border border-expense/40'
                       : b.level === 'WARNING_80'
                         ? 'bg-warning/20 text-warning border border-warning/40'
                         : 'bg-income/15 text-income border border-income/30'
@@ -147,12 +147,12 @@ export default function BudgetsPage() {
               </div>
               <div className="p3-gauge-track mt-2.5 h-3 w-full">
                 <div
-                  className={`p3-gauge-fill ${
+                  className={`ios-gauge-fill ${
                     b.level === 'EXCEEDED_100'
-                      ? 'bg-gradient-to-r from-[#FF1F53] to-[#FF6B8B]'
+                      ? 'bg-gradient-to-r from-[#FF453A] to-[#FF6961]'
                       : b.level === 'WARNING_80'
-                        ? 'bg-gradient-to-r from-[#F59E0B] to-[#FDE047]'
-                        : 'bg-gradient-to-r from-[#00A3FF] to-[#00E5FF]'
+                        ? 'bg-gradient-to-r from-[#FF9F0A] to-[#FFD60A]'
+                        : 'bg-gradient-to-r from-[#0A84FF] to-[#5AC8FA]'
                   }`}
                   style={{ width: `${Math.min(100, b.percentage)}%` }}
                 />

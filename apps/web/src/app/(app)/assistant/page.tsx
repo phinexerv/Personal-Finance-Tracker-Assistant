@@ -179,10 +179,10 @@ export default function AssistantPage() {
             {messages.map((m) => (
               <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                  className={`max-w-[85%] whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-gradient-to-r from-[#00D8FF] to-[#4CEBFF] text-[#031233] font-semibold shadow-p3-glow'
-                      : 'border border-border bg-surface-muted/60 backdrop-blur-md'
+                      ? 'bg-gradient-to-b from-[#2B95FF] to-[#0A84FF] text-white font-medium shadow-ios-glow border border-white/25'
+                      : 'ios-glass-pill text-[var(--text-primary)]'
                   }`}
                 >
                   {m.content || (streaming ? 'Sedang mengetik...' : '')}
@@ -193,7 +193,7 @@ export default function AssistantPage() {
             {pendingActions.map((act) => (
               <div
                 key={act.actionId}
-                className="rounded-xl border border-primary/50 border-l-4 border-l-[#FF1F53] bg-primary/10 backdrop-blur-md p-4 text-sm shadow-p3-glow"
+                className="ios-glass-strong rounded-2xl border border-primary/40 p-4 text-sm"
               >
                 <p className="font-semibold text-primary">Konfirmasi Perubahan Data</p>
                 <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed">{act.previewSummary}</p>

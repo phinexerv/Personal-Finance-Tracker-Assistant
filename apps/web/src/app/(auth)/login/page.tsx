@@ -35,21 +35,20 @@ export default function LoginPage() {
         type="button"
         onClick={toggleTheme}
         aria-label="Ubah tema"
-        className="p3-glass fixed right-5 top-5 rounded-xl p-2.5 text-primary hover:scale-105 transition-transform"
+        className="ios-glass-pill fixed right-5 top-5 rounded-full p-2.5 text-[var(--text-primary)] hover:scale-105 transition-transform"
       >
-        {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-primary" />}
       </button>
 
-      <Card className="p3-glass-strong w-full max-w-md relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#FF1F53] via-[#00D8FF] to-[#52EBFF]" />
-        <div className="mb-6 pt-2 text-center">
-          <div className="mx-auto mb-3.5 flex h-14 w-14 -skew-x-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#00D8FF] via-[#1C88FF] to-[#0832A8] text-white text-xl font-black shadow-p3-glow border border-white/40">
-            <span className="skew-x-12">FT</span>
+      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
+        <div className="mb-6 pt-1 text-center">
+          <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#5AC8FA] via-[#0A84FF] to-[#5856D6] text-white text-xl font-bold shadow-ios-glow border border-white/40">
+            <span>FT</span>
           </div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-primary">
+          <p className="text-xs font-semibold text-primary">
             Personal Finance Assistant
           </p>
-          <h1 className="p3-title text-2xl mt-1">Masuk ke FinTrack</h1>
+          <h1 className="ios-title text-2xl mt-1">Masuk ke FinTrack</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Kelola keuangan pribadi & tanya asisten AI Anda
           </p>
@@ -88,7 +87,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full uppercase italic tracking-wide" size="lg">
+          <Button type="submit" disabled={loading} className="w-full" size="lg">
             {loading ? 'Memproses...' : 'Masuk'}
           </Button>
         </form>

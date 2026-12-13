@@ -59,15 +59,18 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto p3-glass-strong rounded-xl border-l-4 px-4 py-3 text-sm font-semibold transition-all ${
-              t.variant === 'error'
-                ? 'border-l-[#FF1F53] text-white bg-[#4A0B24]/85'
-                : t.variant === 'success'
-                  ? 'border-l-[#2BFFB7] text-[var(--text-primary)]'
-                  : 'border-l-primary text-[var(--text-primary)]'
-            }`}
+            className="pointer-events-auto ios-glass-strong flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium text-[var(--text-primary)] transition-all"
           >
-            {t.title}
+            <span
+              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                t.variant === 'error'
+                  ? 'bg-expense shadow-[0_0_10px_rgba(255,69,58,0.8)]'
+                  : t.variant === 'success'
+                    ? 'bg-income shadow-[0_0_10px_rgba(48,209,88,0.8)]'
+                    : 'bg-primary shadow-[0_0_10px_rgba(10,132,255,0.8)]'
+              }`}
+            />
+            <span>{t.title}</span>
           </div>
         ))}
       </div>

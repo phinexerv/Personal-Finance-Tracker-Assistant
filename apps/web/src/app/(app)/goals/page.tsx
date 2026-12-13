@@ -44,7 +44,7 @@ export default function GoalsPage() {
         currency: 'IDR',
         deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null,
         icon: 'target',
-        color: '#00D8FF',
+        color: '#0A84FF',
       });
       toast('Target tabungan dibuat!', 'success');
       setName('');
@@ -125,7 +125,7 @@ export default function GoalsPage() {
               </p>
               <div className="p3-gauge-track mt-2.5 h-3 w-full">
                 <div
-                  className="p3-gauge-fill bg-gradient-to-r from-[#0099FF] via-[#00D8FF] to-[#2BFFB7]"
+                  className="ios-gauge-fill bg-gradient-to-r from-[#0A84FF] via-[#5AC8FA] to-[#30D158]"
                   style={{ width: `${Math.min(100, g.progressPercentage)}%` }}
                 />
               </div>

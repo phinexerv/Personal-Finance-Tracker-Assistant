@@ -56,12 +56,12 @@ interface DashboardData {
 }
 
 const CHART_TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'rgba(5, 19, 60, 0.92)',
-  border: '1px solid rgba(0, 216, 255, 0.45)',
-  borderRadius: '12px',
-  color: '#F2FAFF',
-  backdropFilter: 'blur(12px)',
-  boxShadow: '0 10px 28px rgba(0, 8, 30, 0.55)',
+  backgroundColor: 'rgba(18, 24, 44, 0.78)',
+  border: '1px solid rgba(255, 255, 255, 0.22)',
+  borderRadius: '16px',
+  color: '#F8FAFC',
+  backdropFilter: 'blur(24px)',
+  boxShadow: '0 16px 36px rgba(0, 0, 0, 0.45)',
 };
 
 export default function DashboardPage() {
@@ -120,17 +120,17 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-primary">
-            Personal Finance Command
+          <p className="text-xs font-semibold text-primary">
+            Personal Finance Assistant
           </p>
-          <h1 className="p3-title text-2xl sm:text-3xl mt-0.5">Dashboard Keuangan</h1>
+          <h1 className="ios-title text-2xl sm:text-3xl mt-0.5">Dashboard Keuangan</h1>
           <p className="text-sm text-[var(--text-secondary)]">
             Ringkasan saldo, arus kas, dan status anggaran bulan ini
           </p>
         </div>
         <Link
           href="/assistant"
-          className="inline-flex items-center gap-2 rounded-xl border border-primary/40 bg-primary/15 px-4 py-2.5 text-sm font-bold italic uppercase tracking-wide text-primary shadow-p3-glow backdrop-blur-md transition-all hover:bg-primary hover:text-[#031233]"
+          className="ios-glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-primary transition-all hover:border-primary/60 hover:scale-[1.02]"
         >
           <Sparkles className="h-4 w-4" />
           Tanya Asisten AI
@@ -139,14 +139,15 @@ export default function DashboardPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="p3-wallet-card border-primary/40">
-          <div className="inline-block -skew-x-12 bg-white px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-[#041336] shadow-sm">
-            <span className="inline-block skew-x-12">Current Wallet</span>
-          </div>
-          <p className="mt-2.5 text-2xl font-extrabold tabular-nums tracking-tight">
+        <Card className="ios-wallet-card border-primary/35">
+          <span className="ios-glass-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            Total Saldo
+          </span>
+          <p className="mt-3 text-2xl font-bold tabular-nums tracking-tight">
             {formatCurrency(data.totalBalance, data.currency)}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-[var(--text-secondary)]">Total seluruh dompet aktif</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">Total seluruh dompet aktif</p>
         </Card>
         <Card>
           <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -230,16 +231,16 @@ export default function DashboardPage() {
           <div className="mt-4 h-64">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(120, 210, 255, 0.18)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#98D4FF' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#98D4FF' }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
                 <Tooltip
                   contentStyle={CHART_TOOLTIP_STYLE}
-                  itemStyle={{ color: '#F2FAFF' }}
+                  itemStyle={{ color: '#F8FAFC' }}
                   formatter={(val: number) => formatCurrency(val, data.currency)}
                 />
-                <Bar dataKey="Pemasukan" fill="#00D8FF" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Pengeluaran" fill="#FF3B6B" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Pemasukan" fill="#30D158" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="Pengeluaran" fill="#FF453A" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -272,12 +273,12 @@ export default function DashboardPage() {
                   </div>
                   <div className="p3-gauge-track mt-2 h-2.5 w-full">
                     <div
-                      className={`p3-gauge-fill ${
+                      className={`ios-gauge-fill ${
                         b.level === 'EXCEEDED_100'
-                          ? 'bg-gradient-to-r from-[#FF1F53] to-[#FF6B8B]'
+                          ? 'bg-gradient-to-r from-[#FF453A] to-[#FF6961]'
                           : b.level === 'WARNING_80'
-                            ? 'bg-gradient-to-r from-[#F59E0B] to-[#FDE047]'
-                            : 'bg-gradient-to-r from-[#00A3FF] to-[#00E5FF]'
+                            ? 'bg-gradient-to-r from-[#FF9F0A] to-[#FFD60A]'
+                            : 'bg-gradient-to-r from-[#0A84FF] to-[#5AC8FA]'
                       }`}
                       style={{ width: `${Math.min(100, b.percentage)}%` }}
                     />

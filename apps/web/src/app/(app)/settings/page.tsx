@@ -112,7 +112,7 @@ export default function SettingsPage() {
             <div>
               <label className="block text-xs text-[var(--text-secondary)]">Tema Tampilan</label>
               <Button type="button" variant="secondary" onClick={toggleTheme} className="mt-1 w-full">
-                Tema: {theme === 'dark' ? 'Dark Hour (Gelap)' : 'Iwatodai (Terang)'}
+                Tema: {theme === 'dark' ? 'Dark Glass (Gelap)' : 'Light Glass (Terang)'}
               </Button>
             </div>
           </div>
@@ -150,8 +150,8 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card className="border-[#FF1F53]/50 border-l-4 border-l-[#FF1F53]">
-        <h2 className="p3-title text-base text-[#FF3B6B]">Zona Berbahaya — Hapus Akun Permanen</h2>
+      <Card className="border-expense/40">
+        <h2 className="ios-title text-base text-expense">Zona Berbahaya — Hapus Akun Permanen</h2>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
           Seluruh transaksi, dompet, anggaran, target, dan riwayat AI Anda akan dihapus permanen sesuai hak penghapusan UU PDP.
         </p>

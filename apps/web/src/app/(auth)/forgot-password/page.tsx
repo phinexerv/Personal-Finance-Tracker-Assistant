@@ -28,10 +28,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
-      <Card className="p3-glass-strong w-full max-w-md relative overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#FF1F53] via-[#00D8FF] to-[#52EBFF]" />
-        <div className="pt-2">
-          <h1 className="p3-title text-xl">Lupa Password</h1>
+      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
+        <div className="pt-1">
+          <h1 className="ios-title text-xl">Lupa Password</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Masukkan email akun Anda untuk menerima tautan reset password.
           </p>
@@ -51,7 +50,7 @@ export default function ForgotPasswordPage() {
               onChange={(e) => setEmail(e.target.value)}
               className="w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
             />
-            <Button type="submit" disabled={loading} className="w-full uppercase italic tracking-wide">
+            <Button type="submit" disabled={loading} className="w-full">
               {loading ? 'Mengirim...' : 'Kirim Tautan Reset'}
             </Button>
           </form>

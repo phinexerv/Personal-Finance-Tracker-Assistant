@@ -169,20 +169,27 @@ export default function WalletsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {wallets.map((w) => (
-            <Card key={w.id} className="p3-wallet-card">
-              <div className="flex items-center justify-between">
-                <span className="inline-block -skew-x-12 bg-primary/20 border border-primary/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-primary">
-                  <span className="inline-block skew-x-12">
-                    {ACCOUNT_TYPE_LABELS[w.type] ?? w.type}
-                  </span>
+            <Card key={w.id} className="ios-wallet-card">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 rounded-full opacity-25 blur-2xl"
+                style={{ backgroundColor: w.color }}
+              />
+              <div className="relative flex items-center justify-between">
+                <span className="ios-glass-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: w.color }} />
+                  {ACCOUNT_TYPE_LABELS[w.type] ?? w.type}
                 </span>
-                <span className="h-3 w-3 rounded-full ring-2 ring-white/30" style={{ backgroundColor: w.color }} />
+                <span
+                  className="h-3 w-3 rounded-full ring-2 ring-white/40 shadow-sm"
+                  style={{ backgroundColor: w.color }}
+                />
               </div>
-              <h2 className="mt-2 text-lg font-bold">{w.name}</h2>
+              <h2 className="relative mt-3 text-lg font-bold tracking-tight">{w.name}</h2>
               {w.institutionName && w.institutionName.toLowerCase() !== w.name.toLowerCase() && (
-                <p className="text-xs text-[var(--text-secondary)]">{w.institutionName}</p>
+                <p className="relative text-xs text-[var(--text-secondary)]">{w.institutionName}</p>
               )}
-              <p className="mt-3 text-2xl font-extrabold tabular-nums">
+              <p className="relative mt-3 text-2xl font-bold tabular-nums tracking-tight">
                 {formatCurrency(w.currentBalance, w.currency)}
               </p>
             </Card>
@@ -211,13 +218,13 @@ export default function WalletsPage() {
               }
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
             />
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={type}
                 onChange={(e) => handleTypeChange(e.target.value as WalletAccountType)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
               >
                 <option value="BANK">Rekening Bank</option>
                 <option value="EWALLET">E-Wallet</option>
@@ -232,7 +239,7 @@ export default function WalletsPage() {
                 placeholder="Saldo awal"
                 value={initialBalance}
                 onChange={(e) => setInitialBalance(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm tabular-nums"
+                className="rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>
             <Button type="submit">Simpan Dompet</Button>
@@ -246,7 +253,7 @@ export default function WalletsPage() {
               <select
                 value={fromId}
                 onChange={(e) => setFromId(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -257,7 +264,7 @@ export default function WalletsPage() {
               <select
                 value={toId}
                 onChange={(e) => setToId(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                className="rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
@@ -273,7 +280,7 @@ export default function WalletsPage() {
               placeholder="Nominal transfer (IDR)"
               value={transferAmount}
               onChange={(e) => setTransferAmount(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm tabular-nums"
+              className="w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm tabular-nums"
             />
             <Button type="submit" disabled={wallets.length < 2}>
               Kirim Transfer
