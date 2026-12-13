@@ -88,7 +88,7 @@ export default function TransactionsPage() {
       ) : rows.length === 0 ? (
         <EmptyState
           title="Belum ada transaksi"
-          description="Gunakan tombol + Transaksi atau catat langsung lewat Asisten AI."
+          description="Gunakan tombol + Transaksi Baru untuk mulai mencatat pemasukan dan pengeluaran Anda."
         />
       ) : (
         <Card className="p-0 overflow-x-auto">

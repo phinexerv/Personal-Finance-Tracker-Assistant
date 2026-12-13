@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, Search, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import {
   Bar,
   CartesianGrid,
@@ -377,14 +377,6 @@ export default function DashboardPage() {
             className="ios-glass-pill flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:scale-105 transition-transform"
           >
             <Search className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/assistant"
-            aria-label="Tanya Asisten AI"
-            className="ios-glass-pill hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-primary hover:scale-[1.02] transition-transform"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Asisten AI</span>
           </Link>
           <Link
             href="/settings"

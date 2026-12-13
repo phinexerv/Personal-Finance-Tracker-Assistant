@@ -3,9 +3,9 @@ import { AppProviders } from '@/components/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FinTrack Assistant — Personal Finance Tracker AI',
+  title: 'FinTrack — Personal Finance Tracker',
   description:
-    'Catat pemasukan dan pengeluaran, atur anggaran, lacak target tabungan, dan dapatkan insight keuangan via chat AI Bahasa Indonesia.',
+    'Catat pemasukan dan pengeluaran, kelola rekening bank & e-wallet, atur anggaran, dan pantau target tabungan Anda.',
   manifest: '/manifest.json',
 };
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus, Target } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
@@ -98,7 +98,7 @@ export default function GoalsPage() {
                   </p>
                 </div>
                 <span className="ios-glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary">
-                  <Sparkles className="h-4 w-4" />
+                  <Target className="h-4 w-4" />
                 </span>
               </div>
 
@@ -136,9 +136,9 @@ export default function GoalsPage() {
             </div>
 
             <div className="mt-4 border-t border-[var(--hairline)] pt-3 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-              <span>Butuh strategi menabung lebih cepat?</span>
-              <Link href="/assistant" className="font-semibold text-primary hover:underline">
-                Tanya AI →
+              <span>Alokasikan dana dari rekening atau e-wallet Anda</span>
+              <Link href="/wallets" className="font-semibold text-primary hover:underline">
+                Kelola Dompet →
               </Link>
             </div>
           </Card>

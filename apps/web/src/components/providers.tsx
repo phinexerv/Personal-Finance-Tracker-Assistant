@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   getCachedProfile,
+  invalidateDashboardCache,
   setCachedProfile,
   type CachedUserProfile,
 } from '@/lib/cache';
@@ -65,7 +66,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     }, 3500);
   }, []);
 
-  const triggerRefresh = useCallback(() => setRefreshTick((n) => n + 1), []);
+  const triggerRefresh = useCallback(() => {
+    invalidateDashboardCache();
+    setRefreshTick((n) => n + 1);
+  }, []);
 
   return (
     <AppContext.Provider

@@ -303,7 +303,7 @@ export default function SettingsPage() {
       <Card className="border-expense/40">
         <h2 className="ios-title text-base text-expense">Zona Berbahaya — Hapus Akun Permanen</h2>
         <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          Seluruh transaksi, dompet, anggaran, target, dan riwayat AI Anda akan dihapus permanen sesuai hak penghapusan UU PDP.
+          Seluruh transaksi, dompet, anggaran, dan target tabungan Anda akan dihapus permanen sesuai hak penghapusan UU PDP.
         </p>
         <form onSubmit={handleDeleteAccount} className="mt-4 space-y-3">
           <input

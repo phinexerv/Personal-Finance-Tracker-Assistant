@@ -90,6 +90,17 @@ export function extractUserProfile(raw: Record<string, unknown> | null | undefin
   };
 }
 
+export function invalidateDashboardCache(): void {
+  memoryDashboard = null;
+  inflightDashboard = null;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(DASHBOARD_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export function clearClientCache(): void {
   memoryDashboard = null;
   memoryProfile = null;

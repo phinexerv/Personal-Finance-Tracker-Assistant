@@ -6,7 +6,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
   BarChart3,
-  Bot,
   CalendarClock,
   Home,
   Moon,
@@ -31,16 +30,15 @@ const NAV_ITEMS = [
   { href: '/goals', label: 'Target', icon: Target },
   { href: '/bills', label: 'Tagihan', icon: CalendarClock },
   { href: '/reports', label: 'Analitik', icon: BarChart3 },
-  { href: '/assistant', label: 'Asisten AI', icon: Bot },
   { href: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
 const MOBILE_DOCK_ITEMS: DockNavItem[] = [
   { href: '/dashboard', label: 'Beranda', icon: Home },
-  { href: '/reports', label: 'Analitik', icon: BarChart3 },
-  { href: '/goals', label: 'Target', icon: Target },
+  { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { href: '/wallets', label: 'Dompet', icon: Wallet },
-  { href: '/assistant', label: 'Asisten', icon: Bot },
+  { href: '/goals', label: 'Target', icon: Target },
+  { href: '/reports', label: 'Analitik', icon: BarChart3 },
 ];
 
 function getInitials(name: string): string {
@@ -160,9 +158,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mt-4 border-t border-[var(--hairline)] pt-3 px-2 flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
           <span className="flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-income" />
-            AI Aktif
+            Sinkron Aktif
           </span>
-          <span className="opacity-75">FinTrack AI</span>
+          <span className="opacity-75">FinTrack</span>
         </div>
       </aside>
 

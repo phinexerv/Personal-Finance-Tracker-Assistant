@@ -2,7 +2,7 @@
 
 import React, { useId } from 'react';
 import Link from 'next/link';
-import { ChevronRight, PiggyBank, Sparkles } from 'lucide-react';
+import { ChevronRight, PieChart, PiggyBank } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { Card } from '@/components/ui/primitives';
 
@@ -117,15 +117,15 @@ export function FinancialScoreCard({
       </div>
 
       <Link
-        href="/assistant"
+        href="/budgets"
         className="ios-glass-pill mt-5 flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-3 text-left transition-all hover:border-primary/40 hover:scale-[1.01]"
       >
         <div className="flex items-center gap-3 min-w-0">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B0D14] dark:bg-white text-white dark:text-[#0B0D14] shadow-sm">
-            <Sparkles className="h-4 w-4" />
+            <PieChart className="h-4 w-4" />
           </span>
           <span className="text-xs font-medium leading-snug text-[var(--text-primary)]">
-            Optimalkan keuangan Anda dengan rekomendasi AI
+            Atur batas anggaran bulanan agar pengeluaran tetap optimal
           </span>
         </div>
         <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />

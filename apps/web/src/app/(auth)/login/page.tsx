@@ -60,7 +60,7 @@ export default function LoginPage() {
           </p>
           <h1 className="ios-title text-2xl mt-1">Masuk ke FinTrack</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Kelola keuangan pribadi & tanya asisten AI Anda
+            Kelola rekening bank, e-wallet, anggaran & target tabungan Anda
           </p>
         </div>
 
