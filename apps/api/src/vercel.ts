@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 
@@ -13,7 +14,8 @@ async function getHandler(): Promise<RequestHandler> {
   if (cachedHandler) return cachedHandler;
   if (!initPromise) {
     initPromise = (async () => {
-      const app = await NestFactory.create(AppModule, {
+      const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+        bodyParser: false,
         logger: ['error', 'warn', 'log'],
       });
       configureApp(app);

@@ -5,12 +5,31 @@ import type { Request, Response } from 'express';
 import helmet from 'helmet';
 import { getEnv } from './config/env';
 
+function isAllowedOrigin(origin: string, allowedOrigins: string[]): boolean {
+  if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+    return true;
+  }
+  // Allow Vercel deployment preview URLs matching an allowed *.vercel.app project slug
+  for (const allowed of allowedOrigins) {
+    const match = /^https:\/\/([a-z0-9-]+)\.vercel\.app$/i.exec(allowed);
+    if (match) {
+      const slug = match[1];
+      const previewRegex = new RegExp(`^https://${slug}-[a-z0-9-]+\\.vercel\\.app$`, 'i');
+      if (previewRegex.test(origin)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function configureApp(app: INestApplication): void {
   const env = getEnv();
 
   const expressApp = app as NestExpressApplication;
   if (typeof expressApp.useBodyParser === 'function') {
     expressApp.useBodyParser('json', { limit: '2mb' });
+    expressApp.useBodyParser('urlencoded', { extended: true, limit: '2mb' });
   }
 
   app.use(
@@ -25,7 +44,13 @@ export function configureApp(app: INestApplication): void {
     .filter(Boolean);
 
   app.enableCors({
-    origin: allowedOrigins.includes('*') ? true : allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin || isAllowedOrigin(origin, allowedOrigins)) {
+        callback(null, true);
+      } else {
+        callback(null, false);
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
