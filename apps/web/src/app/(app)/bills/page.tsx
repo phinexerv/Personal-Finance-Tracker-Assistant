@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
+import { isSubscriptionBillNote } from '@/lib/subscriptions-catalog';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
 
@@ -14,6 +16,7 @@ interface BillItem {
   dueDate: string;
   status: 'UPCOMING' | 'PAID' | 'OVERDUE' | 'SKIPPED';
   isRecurring: boolean;
+  note?: string | null;
 }
 
 export default function BillsPage() {
@@ -27,7 +30,10 @@ export default function BillsPage() {
   useEffect(() => {
     apiClient
       .getBills()
-      .then((res) => setBills(res as unknown as BillItem[]))
+      .then((res) => {
+        const all = res as unknown as BillItem[];
+        setBills(all.filter((b) => !isSubscriptionBillNote(b.note)));
+      })
       .catch(() => undefined);
   }, [refreshTick]);
 
@@ -64,7 +70,15 @@ export default function BillsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="p3-title text-2xl sm:text-3xl">Tagihan & Pengingat</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="ios-title text-2xl sm:text-3xl">Tagihan &amp; Pengingat</h1>
+        <Link
+          href="/subscriptions"
+          className="ios-glass-pill rounded-full px-3.5 py-1.5 text-xs font-semibold text-primary hover:border-primary/45"
+        >
+          Langganan Aplikasi &amp; Software →
+        </Link>
+      </div>
 
       <Card>
         <h2 className="p3-title text-base">Tambah Tagihan Rutin</h2>

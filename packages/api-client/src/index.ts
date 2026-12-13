@@ -274,6 +274,19 @@ export class FinTrackApiClient {
     }).then((r) => r.data);
   }
 
+  updateBill(id: string, input: Partial<CreateBillInput>) {
+    return this.request<Record<string, unknown>>(`/bills/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteBill(id: string) {
+    return this.request<{ deleted: boolean; id: string }>(`/bills/${id}`, {
+      method: 'DELETE',
+    }).then((r) => r.data);
+  }
+
   // ---- REPORTS & IMPORTS ----
   getDashboard(month?: number, year?: number) {
     const sp = new URLSearchParams();

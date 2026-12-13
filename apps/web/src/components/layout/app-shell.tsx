@@ -8,6 +8,7 @@ import {
   BarChart3,
   CalendarClock,
   Home,
+  Layers,
   Moon,
   PieChart,
   Plus,
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: '/dashboard', label: 'Beranda', icon: Home },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { href: '/wallets', label: 'Dompet', icon: Wallet },
+  { href: '/subscriptions', label: 'Langganan', icon: Layers },
   { href: '/budgets', label: 'Anggaran', icon: PieChart },
   { href: '/goals', label: 'Target', icon: Target },
   { href: '/bills', label: 'Tagihan', icon: CalendarClock },
@@ -35,8 +37,8 @@ const NAV_ITEMS = [
 
 const MOBILE_DOCK_ITEMS: DockNavItem[] = [
   { href: '/dashboard', label: 'Beranda', icon: Home },
-  { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { href: '/wallets', label: 'Dompet', icon: Wallet },
+  { href: '/subscriptions', label: 'Langganan', icon: Layers },
   { href: '/goals', label: 'Target', icon: Target },
   { href: '/reports', label: 'Analitik', icon: BarChart3 },
 ];

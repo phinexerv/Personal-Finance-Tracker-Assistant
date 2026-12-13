@@ -139,12 +139,12 @@ export const createBillSchema = z.object({
   amount: moneyStringSchema,
   currency: z.string().length(3).toUpperCase().default('IDR'),
   dueDate: z.coerce.date(),
-  accountId: z.string().uuid().optional(),
-  categoryId: z.string().uuid().optional(),
+  accountId: z.string().uuid().nullable().optional(),
+  categoryId: z.string().uuid().nullable().optional(),
   isRecurring: z.boolean().default(false),
   frequency: z.enum(['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY']).optional(),
   reminderDaysBefore: z.coerce.number().int().min(0).max(30).default(3),
-  note: z.string().trim().max(500).optional(),
+  note: z.string().trim().max(2000).optional(),
 });
 
 export const assistantChatSchema = z.object({
