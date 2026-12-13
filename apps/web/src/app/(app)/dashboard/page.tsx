@@ -2,14 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Sparkles } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import {
   Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
+  ComposedChart,
+  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,6 +17,12 @@ import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Card, EmptyState, Skeleton } from '@/components/ui/primitives';
+import {
+  computeFinancialScore,
+  FinancialPerformanceBanner,
+  FinancialScoreCard,
+  MonthlyExpensesCard,
+} from '@/components/finance/analytics-widgets';
 
 interface DashboardData {
   currency: string;
@@ -31,7 +35,13 @@ interface DashboardData {
     amount: string;
     percentage: number;
   }>;
-  sixMonthTrend: Array<{ period: string; label: string; income: string; expense: string; net: string }>;
+  sixMonthTrend: Array<{
+    period: string;
+    label: string;
+    income: string;
+    expense: string;
+    net: string;
+  }>;
   budgets: Array<{
     id: string;
     category: { name: string; color: string };
@@ -52,43 +62,78 @@ interface DashboardData {
     category: { name: string; color: string } | null;
     account: { name: string };
   }>;
-  upcomingBills: Array<{ id: string; name: string; amount: string; currency: string; dueDate: string }>;
+  upcomingBills: Array<{
+    id: string;
+    name: string;
+    amount: string;
+    currency: string;
+    dueDate: string;
+  }>;
 }
 
-const CHART_TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'rgba(18, 24, 44, 0.78)',
-  border: '1px solid rgba(255, 255, 255, 0.22)',
-  borderRadius: '16px',
-  color: '#F8FAFC',
-  backdropFilter: 'blur(24px)',
-  boxShadow: '0 16px 36px rgba(0, 0, 0, 0.45)',
-};
+function formatShortDate(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(
+      new Date(iso),
+    );
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
 
 export default function DashboardPage() {
-  const { refreshTick } = useAppContext();
+  const { refreshTick, theme } = useAppContext();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [userName, setUserName] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    apiClient
-      .getDashboard()
-      .then((res) => setData(res as unknown as DashboardData))
+    Promise.all([
+      apiClient.getDashboard(),
+      apiClient.getMe().catch(() => null),
+    ])
+      .then(([dashRes, meRes]) => {
+        setData(dashRes as unknown as DashboardData);
+        if (meRes && typeof meRes.fullName === 'string') {
+          setUserName(meRes.fullName.trim());
+        }
+      })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, [refreshTick]);
 
+  const todayFormatted = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date());
+
+  const firstName = userName ? userName.split(' ')[0] : '';
+  const initials = userName
+    ? userName
+        .split(' ')
+        .map((p) => p[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'FT';
+
   if (loading) {
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-72" />
-          <Skeleton className="h-72" />
+      <div className="space-y-5">
+        <Skeleton className="h-16" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-7 space-y-5">
+            <Skeleton className="h-[380px]" />
+            <Skeleton className="h-64" />
+          </div>
+          <div className="lg:col-span-5 space-y-5">
+            <Skeleton className="h-64" />
+            <Skeleton className="h-28" />
+            <Skeleton className="h-44" />
+          </div>
         </div>
       </div>
     );
@@ -103,236 +148,332 @@ export default function DashboardPage() {
     );
   }
 
-  const pieData = data.expenseByCategory.map((c) => ({
-    name: c.name,
-    value: Number(c.amount),
-    color: c.color,
-    percentage: c.percentage,
-  }));
-
   const trendData = data.sixMonthTrend.map((t) => ({
     label: t.label,
     Pemasukan: Number(t.income),
     Pengeluaran: Number(t.expense),
+    SaldoBersih: Math.max(0, Number(t.income)),
   }));
 
+  const exceededBudgets = data.budgets.filter((b) => b.level === 'EXCEEDED_100').length;
+  const financialScore = computeFinancialScore(data.cashflow.savingsRate, exceededBudgets);
+  const netNum = Number(data.cashflow.net);
+
+  const tooltipStyle: React.CSSProperties =
+    theme === 'dark'
+      ? {
+          backgroundColor: 'rgba(18, 22, 42, 0.88)',
+          border: '1px solid rgba(255, 255, 255, 0.2)',
+          borderRadius: '18px',
+          color: '#F8FAFC',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '0 14px 32px rgba(0, 0, 0, 0.45)',
+          fontSize: '12px',
+        }
+      : {
+          backgroundColor: 'rgba(255, 255, 255, 0.92)',
+          border: '1px solid rgba(255, 255, 255, 0.95)',
+          borderRadius: '18px',
+          color: '#0B0D14',
+          backdropFilter: 'blur(20px)',
+          boxShadow: '0 14px 32px rgba(24, 30, 75, 0.14)',
+          fontSize: '12px',
+        };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-5">
+      {/* Greeting Header matching Reference */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-primary">
-            Personal Finance Assistant
-          </p>
-          <h1 className="ios-title text-2xl sm:text-3xl mt-0.5">Dashboard Keuangan</h1>
-          <p className="text-sm text-[var(--text-secondary)]">
-            Ringkasan saldo, arus kas, dan status anggaran bulan ini
-          </p>
+          <p className="text-xs font-medium text-[var(--text-secondary)]">{todayFormatted}</p>
+          <h1 className="ios-title mt-0.5 text-2xl sm:text-3xl">
+            Halo{firstName ? `, ${firstName}` : ''} 👋
+          </h1>
         </div>
-        <Link
-          href="/assistant"
-          className="ios-glass-pill inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-primary transition-all hover:border-primary/60 hover:scale-[1.02]"
-        >
-          <Sparkles className="h-4 w-4" />
-          Tanya Asisten AI
-        </Link>
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/transactions"
+            aria-label="Cari transaksi"
+            className="ios-glass-pill flex h-10 w-10 items-center justify-center rounded-full text-[var(--text-primary)] hover:scale-105 transition-transform"
+          >
+            <Search className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/assistant"
+            aria-label="Tanya Asisten AI"
+            className="ios-glass-pill hidden sm:inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold text-primary hover:scale-[1.02] transition-transform"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Asisten AI</span>
+          </Link>
+          <Link
+            href="/settings"
+            aria-label="Profil"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-xs font-bold text-white shadow-ios-glow border border-white/40"
+          >
+            {initials}
+          </Link>
+        </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="ios-wallet-card border-primary/35">
-          <span className="ios-glass-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Total Saldo
-          </span>
-          <p className="mt-3 text-2xl font-bold tabular-nums tracking-tight">
-            {formatCurrency(data.totalBalance, data.currency)}
-          </p>
-          <p className="mt-1 text-xs text-[var(--text-secondary)]">Total seluruh dompet aktif</p>
-        </Card>
-        <Card>
-          <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            Pemasukan Bulan Ini
-          </p>
-          <p className="mt-2.5 text-2xl font-extrabold tabular-nums text-income">
-            {formatCurrency(data.cashflow.income, data.currency)}
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            Pengeluaran Bulan Ini
-          </p>
-          <p className="mt-2.5 text-2xl font-extrabold tabular-nums text-expense">
-            {formatCurrency(data.cashflow.expense, data.currency)}
-          </p>
-        </Card>
-        <Card>
-          <p className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            Arus Kas Bersih
-          </p>
-          <p className="mt-2.5 text-2xl font-extrabold tabular-nums text-primary">
-            {formatCurrency(data.cashflow.net, data.currency)}
-          </p>
-          <p className="mt-1 text-xs font-semibold text-[var(--text-secondary)]">
-            Rasio tabungan: <span className="text-warning">{data.cashflow.savingsRate}%</span>
-          </p>
-        </Card>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <h2 className="p3-title text-base">Pengeluaran per Kategori</h2>
-          {pieData.length === 0 ? (
-            <p className="py-12 text-center text-sm text-[var(--text-secondary)]">
-              Belum ada pengeluaran bulan ini.
-            </p>
-          ) : (
-            <div className="mt-4 h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={56}
-                    outerRadius={88}
-                    paddingAngle={3}
-                    stroke="rgba(4, 13, 43, 0.55)"
-                    strokeWidth={2}
-                  >
-                    {pieData.map((entry, idx) => (
-                      <Cell key={idx} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    itemStyle={{ color: '#F2FAFF' }}
-                    formatter={(val: number) => formatCurrency(val, data.currency)}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          <div className="mt-2 flex flex-wrap gap-2">
-            {pieData.slice(0, 6).map((item) => (
-              <span
-                key={item.name}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-muted/50 px-2.5 py-0.5 text-xs font-medium"
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
-                {item.name} ({item.percentage}%)
-              </span>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <h2 className="p3-title text-base">Tren Arus Kas 6 Bulan</h2>
-          <div className="mt-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={trendData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.2)" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={CHART_TOOLTIP_STYLE}
-                  itemStyle={{ color: '#F8FAFC' }}
-                  formatter={(val: number) => formatCurrency(val, data.currency)}
-                />
-                <Bar dataKey="Pemasukan" fill="#30D158" radius={[8, 8, 0, 0]} />
-                <Bar dataKey="Pengeluaran" fill="#FF453A" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
-
-      {/* Budgets & Recent Transactions */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <div className="flex items-center justify-between">
-            <h2 className="p3-title text-base">Status Anggaran</h2>
-            <Link href="/budgets" className="text-xs font-bold uppercase tracking-wider text-primary hover:underline">
-              Kelola
-            </Link>
-          </div>
-          {data.budgets.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
-              Belum ada anggaran bulan ini.
-            </p>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {data.budgets.map((b) => (
-                <div key={b.id}>
-                  <div className="flex justify-between text-sm">
-                    <span className="font-semibold">{b.category.name}</span>
-                    <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                      {formatCurrency(b.spent, b.currency)} / {formatCurrency(b.limit, b.currency)} (
-                      <strong className="text-[var(--text-primary)]">{b.percentage}%</strong>)
-                    </span>
-                  </div>
-                  <div className="p3-gauge-track mt-2 h-2.5 w-full">
-                    <div
-                      className={`ios-gauge-fill ${
-                        b.level === 'EXCEEDED_100'
-                          ? 'bg-gradient-to-r from-[#FF453A] to-[#FF6961]'
-                          : b.level === 'WARNING_80'
-                            ? 'bg-gradient-to-r from-[#FF9F0A] to-[#FFD60A]'
-                            : 'bg-gradient-to-r from-[#0A84FF] to-[#5AC8FA]'
-                      }`}
-                      style={{ width: `${Math.min(100, b.percentage)}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <div className="flex items-center justify-between">
-            <h2 className="p3-title text-base">Transaksi Terbaru</h2>
-            <Link
-              href="/transactions"
-              className="text-xs font-bold uppercase tracking-wider text-primary hover:underline"
-            >
-              Lihat semua
-            </Link>
-          </div>
-          {data.recentTransactions.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
-              Belum ada transaksi tercatat.
-            </p>
-          ) : (
-            <ul className="mt-3 divide-y divide-border">
-              {data.recentTransactions.slice(0, 6).map((tx) => (
-                <li
-                  key={tx.id}
-                  className="flex items-center justify-between py-2.5 px-2 -mx-2 rounded-lg text-sm transition-colors hover:bg-surface-muted/40"
-                >
-                  <div>
-                    <p className="font-semibold">{tx.merchant || tx.category?.name || tx.type}</p>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      {tx.account.name} • {tx.date.slice(0, 10)}
-                    </p>
-                  </div>
+      {/* Main Bento Layout */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+        {/* Left Primary Column: Hero Balance + Chart + Income/Outcome + Recent Transactions */}
+        <div className="lg:col-span-7 space-y-5">
+          <Card className="space-y-5">
+            {/* Total Balance Header */}
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-secondary)]">Total Saldo</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                  <p className="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight">
+                    {formatCurrency(data.totalBalance, data.currency)}
+                  </p>
                   <span
-                    className={`font-bold tabular-nums ${
-                      tx.type === 'INCOME'
-                        ? 'text-income'
-                        : tx.type === 'EXPENSE'
-                          ? 'text-expense'
-                          : 'text-transfer'
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${
+                      data.cashflow.savingsRate >= 0 ? 'bg-income' : 'bg-expense'
                     }`}
                   >
-                    {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
-                    {formatCurrency(tx.amount, tx.currency)}
+                    {data.cashflow.savingsRate >= 0 ? '+' : ''}
+                    {data.cashflow.savingsRate}%
                   </span>
-                </li>
-              ))}
-            </ul>
+                </div>
+                <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {netNum >= 0 ? '+' : ''}
+                    {formatCurrency(data.cashflow.net, data.currency)}
+                  </span>{' '}
+                  arus kas bersih bulan ini
+                </p>
+              </div>
+              <Link
+                href="/reports"
+                className="ios-glass-pill shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-primary/40"
+              >
+                6 Bulan ▾
+              </Link>
+            </div>
+
+            {/* Hybrid Vertical Gradient Bar + Smooth Indigo Line Chart */}
+            <div className="h-56 w-full pt-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={trendData} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="indigoColGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#2528D0" stopOpacity={0.78} />
+                      <stop offset="60%" stopColor="#6366F1" stopOpacity={0.25} />
+                      <stop offset="100%" stopColor="#6366F1" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    strokeDasharray="3 4"
+                    stroke={theme === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)'}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: theme === 'dark' ? '#94A3B8' : '#64748B' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: theme === 'dark' ? '#94A3B8' : '#64748B' }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) =>
+                      v >= 1_000_000
+                        ? `${(v / 1_000_000).toFixed(1)}jt`
+                        : v >= 1_000
+                          ? `${Math.round(v / 1_000)}rb`
+                          : String(v)
+                    }
+                  />
+                  <Tooltip
+                    contentStyle={tooltipStyle}
+                    formatter={(val: number) => formatCurrency(val, data.currency)}
+                  />
+                  <Bar
+                    dataKey="Pemasukan"
+                    fill="url(#indigoColGrad)"
+                    barSize={14}
+                    radius={[8, 8, 2, 2]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="Pemasukan"
+                    stroke="#2528D0"
+                    strokeWidth={2.5}
+                    dot={{ r: 3, fill: '#2528D0', strokeWidth: 0 }}
+                    activeDot={{
+                      r: 6,
+                      fill: '#2528D0',
+                      stroke: '#FFFFFF',
+                      strokeWidth: 3,
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="Pengeluaran"
+                    stroke="#94A3B8"
+                    strokeWidth={1.75}
+                    strokeDasharray="4 4"
+                    dot={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* Income / Outcome Split Footer (inside Total Balance Card like reference) */}
+            <div className="grid grid-cols-2 gap-4 border-t border-[var(--hairline)] pt-4">
+              <div>
+                <p className="text-xs font-medium text-[var(--text-secondary)]">Pemasukan</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {formatCurrency(data.cashflow.income, data.currency)}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-income">
+                  Bulan berjalan
+                </p>
+              </div>
+              <div className="border-l border-[var(--hairline)] pl-4">
+                <p className="text-xs font-medium text-[var(--text-secondary)]">Pengeluaran</p>
+                <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)]">
+                  {formatCurrency(data.cashflow.expense, data.currency)}
+                </p>
+                <p className="mt-0.5 text-[11px] font-medium text-expense">
+                  Bulan berjalan
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          {/* Recent Transactions Reference Table Card */}
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="ios-title text-base">Transaksi Terbaru</h2>
+              <Link
+                href="/transactions"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Lihat semua
+              </Link>
+            </div>
+
+            {data.recentTransactions.length === 0 ? (
+              <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
+                Belum ada transaksi tercatat.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--hairline)] text-[11px] font-medium text-[var(--text-secondary)]">
+                      <th className="pb-2.5 pr-3 font-medium">Transaksi</th>
+                      <th className="pb-2.5 px-2 font-medium whitespace-nowrap">Tanggal</th>
+                      <th className="pb-2.5 px-2 text-right font-medium whitespace-nowrap">
+                        Nominal
+                      </th>
+                      <th className="pb-2.5 pl-2 text-right font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {data.recentTransactions.slice(0, 6).map((tx) => (
+                      <tr
+                        key={tx.id}
+                        className="transition-colors hover:bg-surface-muted/60"
+                      >
+                        <td className="py-3 pr-3">
+                          <p className="font-semibold text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-[220px]">
+                            {tx.merchant || tx.category?.name || tx.type}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-secondary)]">
+                            {tx.account.name}
+                          </p>
+                        </td>
+                        <td className="py-3 px-2 text-xs text-[var(--text-secondary)] whitespace-nowrap">
+                          {formatShortDate(tx.date)}
+                        </td>
+                        <td className="py-3 px-2 text-right font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]">
+                          {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
+                          {formatCurrency(tx.amount, tx.currency)}
+                        </td>
+                        <td className="py-3 pl-2 text-right">
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-white ${
+                              tx.type === 'INCOME'
+                                ? 'bg-income'
+                                : tx.type === 'EXPENSE'
+                                  ? 'bg-expense'
+                                  : 'bg-primary'
+                            }`}
+                          >
+                            {tx.type === 'INCOME'
+                              ? 'Masuk'
+                              : tx.type === 'EXPENSE'
+                                ? 'Keluar'
+                                : 'Transfer'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Right Analytics Column: Financial Score Arc + Indigo Performance Banner + Monthly Expenses + Budgets */}
+        <div className="lg:col-span-5 space-y-5">
+          <FinancialScoreCard
+            score={financialScore}
+            deltaPercent={data.cashflow.savingsRate}
+          />
+
+          <FinancialPerformanceBanner percentage={financialScore} />
+
+          <MonthlyExpensesCard
+            categories={data.expenseByCategory}
+            currency={data.currency}
+          />
+
+          {data.budgets.length > 0 && (
+            <Card>
+              <div className="flex items-center justify-between">
+                <h2 className="ios-title text-base">Status Anggaran</h2>
+                <Link
+                  href="/budgets"
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  Kelola
+                </Link>
+              </div>
+              <div className="mt-4 space-y-3.5">
+                {data.budgets.slice(0, 4).map((b) => (
+                  <div key={b.id}>
+                    <div className="flex justify-between text-xs sm:text-sm">
+                      <span className="font-semibold">{b.category.name}</span>
+                      <span className="tabular-nums text-xs text-[var(--text-secondary)]">
+                        {formatCurrency(b.spent, b.currency)} / {formatCurrency(b.limit, b.currency)}
+                      </span>
+                    </div>
+                    <div className="ios-gauge-track mt-1.5 h-2 w-full">
+                      <div
+                        className={`ios-gauge-fill ${
+                          b.level === 'EXCEEDED_100'
+                            ? 'bg-expense'
+                            : b.level === 'WARNING_80'
+                              ? 'bg-warning'
+                              : 'bg-gradient-to-r from-[#0A0F4D] via-[#2528D0] to-[#7C3AED]'
+                        }`}
+                        style={{ width: `${Math.min(100, b.percentage)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
     </div>
   );

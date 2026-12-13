@@ -181,7 +181,7 @@ export default function AssistantPage() {
                 <div
                   className={`max-w-[85%] whitespace-pre-wrap rounded-[20px] px-4 py-2.5 text-sm leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-gradient-to-b from-[#2B95FF] to-[#0A84FF] text-white font-medium shadow-ios-glow border border-white/25'
+                      ? 'bg-gradient-to-r from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-medium shadow-ios-glow border border-white/20'
                       : 'ios-glass-pill text-[var(--text-primary)]'
                   }`}
                 >

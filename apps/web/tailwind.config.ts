@@ -16,6 +16,7 @@ const config: Config = {
           hover: 'var(--primary-hover)',
           foreground: 'var(--primary-fg)',
         },
+        obsidian: 'var(--obsidian)',
         accent: 'var(--accent)',
         income: 'var(--income)',
         expense: 'var(--expense)',
@@ -37,15 +38,17 @@ const config: Config = {
       },
       boxShadow: {
         glass:
-          '0 18px 42px -16px var(--glass-shadow), inset 0 1px 1px 0 var(--glass-highlight)',
+          '0 18px 44px -18px var(--glass-shadow), inset 0 1px 1px 0 var(--glass-highlight)',
         'ios-glow':
-          '0 10px 28px -6px rgba(10, 132, 255, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.5)',
+          '0 12px 28px -8px rgba(37, 40, 208, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
+        'ios-obsidian':
+          '0 12px 26px -8px rgba(11, 13, 20, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.22)',
         'ios-crimson':
-          '0 10px 26px -6px rgba(255, 59, 48, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.4)',
+          '0 10px 26px -6px rgba(239, 68, 68, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
         'p3-glow':
-          '0 10px 28px -6px rgba(10, 132, 255, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.45)',
+          '0 12px 28px -8px rgba(37, 40, 208, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
         'p3-crimson':
-          '0 10px 26px -6px rgba(255, 59, 48, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
+          '0 10px 26px -6px rgba(239, 68, 68, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.35)',
       },
     },
   },

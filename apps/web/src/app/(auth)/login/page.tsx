@@ -42,7 +42,7 @@ export default function LoginPage() {
 
       <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
         <div className="mb-6 pt-1 text-center">
-          <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#5AC8FA] via-[#0A84FF] to-[#5856D6] text-white text-xl font-bold shadow-ios-glow border border-white/40">
+          <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white text-xl font-bold shadow-ios-glow border border-white/35">
             <span>FT</span>
           </div>
           <p className="text-xs font-semibold text-primary">

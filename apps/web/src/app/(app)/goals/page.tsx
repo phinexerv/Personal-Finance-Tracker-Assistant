@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Plus, Sparkles } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import { GoalsConcentricCard } from '@/components/finance/analytics-widgets';
 
 interface GoalItem {
   id: string;
@@ -44,7 +47,7 @@ export default function GoalsPage() {
         currency: 'IDR',
         deadline: deadline ? new Date(`${deadline}T00:00:00Z`) : null,
         icon: 'target',
-        color: '#0A84FF',
+        color: '#2528D0',
       });
       toast('Target tabungan dibuat!', 'success');
       setName('');
@@ -72,67 +75,108 @@ export default function GoalsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="p3-title text-2xl sm:text-3xl">Target Tabungan (Goals)</h1>
+        <h1 className="ios-title text-2xl sm:text-3xl">Target Saya</h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Rencanakan dana darurat, liburan, atau DP rumah dengan saran setoran bulanan otomatis
+          Pantau progres dana darurat, liburan, atau impian Anda dengan saran setoran otomatis
         </p>
       </div>
 
-      <Card>
-        <h2 className="p3-title text-base">Buat Target Baru</h2>
-        <form onSubmit={handleCreateGoal} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <input
-            type="text"
-            required
-            placeholder="Nama target (mis. Dana Darurat)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-          <input
-            type="number"
-            required
-            min="1"
-            placeholder="Nominal target (IDR)"
-            value={targetAmount}
-            onChange={(e) => setTargetAmount(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm tabular-nums"
-          />
-          <input
-            type="date"
-            value={deadline}
-            onChange={(e) => setDeadline(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-          />
-          <Button type="submit">Tambah Target</Button>
-        </form>
-      </Card>
+      {/* Top Row: Concentric Radial Goals Progress + AI Planner Card (Reference My Goals layout) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <GoalsConcentricCard goals={goals} currency={goals[0]?.currency ?? 'IDR'} />
+        </div>
 
+        <div className="lg:col-span-5 flex flex-col justify-between gap-5">
+          <Card className="flex flex-col justify-between h-full">
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="ios-title text-lg">Rencanakan Target Baru</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Tetapkan nominal & tenggat, FinTrack menghitung setoran bulanan ideal Anda.
+                  </p>
+                </div>
+                <span className="ios-glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary">
+                  <Sparkles className="h-4 w-4" />
+                </span>
+              </div>
+
+              <form onSubmit={handleCreateGoal} className="mt-4 space-y-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama target (mis. Dana Darurat, Laptop Baru)"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    placeholder="Nominal target (IDR)"
+                    value={targetAmount}
+                    onChange={(e) => setTargetAmount(e.target.value)}
+                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                  />
+                  <input
+                    type="date"
+                    value={deadline}
+                    onChange={(e) => setDeadline(e.target.value)}
+                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <Button type="submit" className="w-full" size="lg">
+                  <Plus className="h-4 w-4" />
+                  Tambah Target
+                </Button>
+              </form>
+            </div>
+
+            <div className="mt-4 border-t border-[var(--hairline)] pt-3 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+              <span>Butuh strategi menabung lebih cepat?</span>
+              <Link href="/assistant" className="font-semibold text-primary hover:underline">
+                Tanya AI →
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      {/* Individual Goal Cards */}
       {goals.length === 0 ? (
-        <EmptyState title="Belum ada target tabungan" description="Buat target pertamamu di atas." />
+        <EmptyState
+          title="Belum ada target tabungan"
+          description="Buat target pertama Anda pada formulir di atas untuk mulai melacak progres."
+        />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {goals.map((g) => (
             <Card key={g.id}>
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-bold">{g.name}</h3>
-                <span className="rounded-full border border-primary/40 bg-primary/15 px-2.5 py-0.5 text-xs font-bold text-primary">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base sm:text-lg font-bold tracking-tight">{g.name}</h3>
+                <span className="inline-flex items-center rounded-full bg-income px-2.5 py-0.5 text-xs font-bold text-white">
                   {g.progressPercentage}%
                 </span>
               </div>
-              <p className="mt-2 text-sm tabular-nums">
-                {formatCurrency(g.currentAmount, g.currency)} / {formatCurrency(g.targetAmount, g.currency)}
+              <p className="mt-2 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                {formatCurrency(g.currentAmount, g.currency)}{' '}
+                <span className="font-normal text-[var(--text-secondary)]">
+                  / {formatCurrency(g.targetAmount, g.currency)}
+                </span>
               </p>
-              <div className="p3-gauge-track mt-2.5 h-3 w-full">
+              <div className="ios-gauge-track mt-3 h-2.5 w-full">
                 <div
-                  className="ios-gauge-fill bg-gradient-to-r from-[#0A84FF] via-[#5AC8FA] to-[#30D158]"
+                  className="ios-gauge-fill bg-gradient-to-r from-[#0A0F4D] via-[#2528D0] to-[#7C3AED]"
                   style={{ width: `${Math.min(100, g.progressPercentage)}%` }}
                 />
               </div>
               {g.monthsLeft > 0 && (
-                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                <p className="mt-2.5 text-xs text-[var(--text-secondary)]">
                   Tenggat {g.deadline?.slice(0, 10)} ({g.monthsLeft} bulan lagi) • Saran setoran:{' '}
-                  <strong className="tabular-nums">
+                  <strong className="tabular-nums text-[var(--text-primary)]">
                     {formatCurrency(g.suggestedMonthlyDeposit, g.currency)}/bulan
                   </strong>
                 </p>
@@ -144,7 +188,7 @@ export default function GoalsPage() {
                   placeholder="Tambah setoran (IDR)"
                   value={depositMap[g.id] ?? ''}
                   onChange={(e) => setDepositMap((prev) => ({ ...prev, [g.id]: e.target.value }))}
-                  className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm tabular-nums"
+                  className="flex-1 rounded-2xl border border-border px-3.5 py-2 text-sm tabular-nums"
                 />
                 <Button size="sm" onClick={() => handleDeposit(g.id)}>
                   Setor

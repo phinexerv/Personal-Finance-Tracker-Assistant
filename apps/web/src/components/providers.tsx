@@ -19,13 +19,13 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem('fintrack_theme');
-    const initial = saved === 'dark' || saved === 'light' ? saved : 'dark';
+    const saved = window.localStorage.getItem('fintrack_theme_v2');
+    const initial = saved === 'dark' || saved === 'light' ? saved : 'light';
     setTheme(initial);
     document.documentElement.classList.toggle('dark', initial === 'dark');
   }, []);
@@ -34,7 +34,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     setTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
       document.documentElement.classList.toggle('dark', next === 'dark');
-      window.localStorage.setItem('fintrack_theme', next);
+      window.localStorage.setItem('fintrack_theme_v2', next);
       return next;
     });
   }, []);

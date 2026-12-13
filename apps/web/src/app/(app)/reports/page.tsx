@@ -5,9 +5,23 @@ import { Download, Upload } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import {
+  computeFinancialScore,
+  FinancialPerformanceBanner,
+  FinancialScoreCard,
+  MonthlyExpensesCard,
+} from '@/components/finance/analytics-widgets';
+
+interface AnalyticsSnapshot {
+  currency: string;
+  cashflow: { savingsRate: number };
+  expenseByCategory: Array<{ name: string; amount: string; percentage: number; color: string }>;
+  budgets: Array<{ level: 'OK' | 'WARNING_80' | 'EXCEEDED_100' }>;
+}
 
 export default function ReportsPage() {
-  const { toast, triggerRefresh } = useAppContext();
+  const { toast, triggerRefresh, refreshTick } = useAppContext();
+  const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
@@ -21,20 +35,27 @@ export default function ReportsPage() {
   const [importSummary, setImportSummary] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
-    apiClient
-      .getAccounts()
-      .then((res) => {
-        const list = res.accounts as unknown as Array<{ id: string; name: string }>;
+    Promise.all([
+      apiClient.getAccounts().catch(() => null),
+      apiClient.getDashboard().catch(() => null),
+    ]).then(([accRes, dashRes]) => {
+      if (accRes) {
+        const list = accRes.accounts as unknown as Array<{ id: string; name: string }>;
         setAccounts(list);
         if (list[0]) setAccountId(list[0].id);
-      })
-      .catch(() => undefined);
-  }, []);
+      }
+      if (dashRes) {
+        setAnalytics(dashRes as unknown as AnalyticsSnapshot);
+      }
+    });
+  }, [refreshTick]);
 
   async function handleDownload(format: 'csv' | 'pdf') {
     try {
       const tokens = window.localStorage.getItem('fintrack_tokens_v1');
-      const accessToken = tokens ? (JSON.parse(tokens) as { accessToken?: string }).accessToken : '';
+      const accessToken = tokens
+        ? (JSON.parse(tokens) as { accessToken?: string }).accessToken
+        : '';
       const url = apiClient.getExportUrl(format, {
         startDate: startDate || undefined,
         endDate: endDate || undefined,
@@ -97,139 +118,170 @@ export default function ReportsPage() {
     }
   }
 
+  const exceededBudgets =
+    analytics?.budgets.filter((b) => b.level === 'EXCEEDED_100').length ?? 0;
+  const score = computeFinancialScore(analytics?.cashflow.savingsRate ?? 0, exceededBudgets);
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="p3-title text-2xl sm:text-3xl">Laporan & Import Mutasi Bank</h1>
+        <h1 className="ios-title text-2xl sm:text-3xl">Analitik & Laporan</h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Ekspor laporan keuangan ke CSV/PDF atau impor mutasi rekening CSV dengan deteksi duplikat
+          Skor kesehatan keuangan, ringkasan pengeluaran bulanan, ekspor CSV/PDF, dan impor mutasi bank
         </p>
       </div>
 
-      <Card>
-        <h2 className="p3-title text-base">Ekspor Laporan Keuangan</h2>
-        <div className="mt-4 flex flex-wrap items-end gap-3">
-          <div>
-            <label className="block text-xs text-[var(--text-secondary)]">Dari Tanggal</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+      {/* Reference Analytics Visual Section */}
+      {analytics && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+          <div className="lg:col-span-5">
+            <FinancialScoreCard
+              score={score}
+              deltaPercent={analytics.cashflow.savingsRate}
             />
           </div>
-          <div>
-            <label className="block text-xs text-[var(--text-secondary)]">Sampai Tanggal</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="mt-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+          <div className="lg:col-span-7 space-y-5">
+            <FinancialPerformanceBanner percentage={score} />
+            <MonthlyExpensesCard
+              categories={analytics.expenseByCategory}
+              currency={analytics.currency}
             />
           </div>
-          <Button variant="secondary" onClick={() => handleDownload('csv')}>
-            <Download className="h-4 w-4" /> Unduh CSV
-          </Button>
-          <Button onClick={() => handleDownload('pdf')}>
-            <Download className="h-4 w-4" /> Unduh PDF
-          </Button>
         </div>
-      </Card>
+      )}
 
-      <Card>
-        <h2 className="p3-title text-base">Import CSV Mutasi Bank</h2>
-        <p className="mt-1 text-xs text-[var(--text-secondary)]">
-          Unggah mutasi bank (.csv), petakan kolomnya, dan transaksi yang sudah pernah masuk akan otomatis dilewati.
-        </p>
-
-        <div className="mt-4 space-y-4">
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border p-6 text-sm hover:bg-surface-muted/50">
-            <Upload className="h-4 w-4" />
-            <span>{csvFile ? csvFile.name : 'Pilih file CSV mutasi bank'}</span>
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handlePreviewCsv(f);
-              }}
-            />
-          </label>
-
-          {headers.length > 0 && (
-            <form onSubmit={handleCommitCsv} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <select
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    Dompet: {a.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={dateCol}
-                onChange={(e) => setDateCol(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                {headers.map((h) => (
-                  <option key={h} value={h}>
-                    Tanggal: {h}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={descCol}
-                onChange={(e) => setDescCol(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                {headers.map((h) => (
-                  <option key={h} value={h}>
-                    Keterangan: {h}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={amountCol}
-                onChange={(e) => setAmountCol(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                {headers.map((h) => (
-                  <option key={h} value={h}>
-                    Nominal: {h}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={typeCol}
-                onChange={(e) => setTypeCol(e.target.value)}
-                className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
-              >
-                <option value="">Tipe (Otomatis +/-)</option>
-                {headers.map((h) => (
-                  <option key={h} value={h}>
-                    Kolom Tipe: {h}
-                  </option>
-                ))}
-              </select>
-              <div className="sm:col-span-2 lg:col-span-5">
-                <Button type="submit">Impor Sekarang</Button>
-              </div>
-            </form>
-          )}
-
-          {importSummary && (
-            <div className="rounded-xl border border-income/40 bg-income/10 p-4 text-sm">
-              Berhasil mengimpor <strong>{String(importSummary.importedRows ?? 0)}</strong> transaksi baru,
-              melewati <strong>{String(importSummary.duplicateRows ?? 0)}</strong> duplikat, dan{' '}
-              <strong>{String(importSummary.failedRows ?? 0)}</strong> baris gagal.
+      {/* Export & CSV Import Cards */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card>
+          <h2 className="ios-title text-base">Ekspor Laporan Keuangan</h2>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Unduh rekap transaksi dalam format CSV atau PDF untuk periode pilihan Anda.
+          </p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[140px]">
+              <label className="block text-xs text-[var(--text-secondary)]">Dari Tanggal</label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="mt-1 w-full rounded-2xl border border-border px-3 py-2 text-sm"
+              />
             </div>
-          )}
-        </div>
-      </Card>
+            <div className="flex-1 min-w-[140px]">
+              <label className="block text-xs text-[var(--text-secondary)]">Sampai Tanggal</label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="mt-1 w-full rounded-2xl border border-border px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex gap-2 w-full sm:w-auto">
+              <Button variant="secondary" onClick={() => handleDownload('csv')}>
+                <Download className="h-4 w-4" /> CSV
+              </Button>
+              <Button onClick={() => handleDownload('pdf')}>
+                <Download className="h-4 w-4" /> Unduh PDF
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        <Card>
+          <h2 className="ios-title text-base">Import CSV Mutasi Bank</h2>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Unggah mutasi bank (.csv) — transaksi yang sudah pernah masuk akan otomatis dilewati.
+          </p>
+
+          <div className="mt-4 space-y-4">
+            <label className="ios-glass-pill flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-primary/35 p-5 text-sm font-medium hover:border-primary/60 transition-colors">
+              <Upload className="h-4 w-4 text-primary" />
+              <span>{csvFile ? csvFile.name : 'Pilih file CSV mutasi bank'}</span>
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handlePreviewCsv(f);
+                }}
+              />
+            </label>
+
+            {headers.length > 0 && (
+              <form onSubmit={handleCommitCsv} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <select
+                  value={accountId}
+                  onChange={(e) => setAccountId(e.target.value)}
+                  className="rounded-2xl border border-border px-3 py-2 text-sm"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      Dompet: {a.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={dateCol}
+                  onChange={(e) => setDateCol(e.target.value)}
+                  className="rounded-2xl border border-border px-3 py-2 text-sm"
+                >
+                  {headers.map((h) => (
+                    <option key={h} value={h}>
+                      Tanggal: {h}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={descCol}
+                  onChange={(e) => setDescCol(e.target.value)}
+                  className="rounded-2xl border border-border px-3 py-2 text-sm"
+                >
+                  {headers.map((h) => (
+                    <option key={h} value={h}>
+                      Keterangan: {h}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={amountCol}
+                  onChange={(e) => setAmountCol(e.target.value)}
+                  className="rounded-2xl border border-border px-3 py-2 text-sm"
+                >
+                  {headers.map((h) => (
+                    <option key={h} value={h}>
+                      Nominal: {h}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={typeCol}
+                  onChange={(e) => setTypeCol(e.target.value)}
+                  className="rounded-2xl border border-border px-3 py-2 text-sm sm:col-span-2"
+                >
+                  <option value="">Tipe (Otomatis +/-)</option>
+                  {headers.map((h) => (
+                    <option key={h} value={h}>
+                      Kolom Tipe: {h}
+                    </option>
+                  ))}
+                </select>
+                <div className="sm:col-span-2">
+                  <Button type="submit">Impor Sekarang</Button>
+                </div>
+              </form>
+            )}
+
+            {importSummary && (
+              <div className="rounded-2xl border border-income/40 bg-income/10 p-4 text-sm">
+                Berhasil mengimpor <strong>{String(importSummary.importedRows ?? 0)}</strong>{' '}
+                transaksi baru, melewati <strong>{String(importSummary.duplicateRows ?? 0)}</strong>{' '}
+                duplikat, dan <strong>{String(importSummary.failedRows ?? 0)}</strong> baris gagal.
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -152,7 +152,7 @@ export default function BudgetsPage() {
                       ? 'bg-gradient-to-r from-[#FF453A] to-[#FF6961]'
                       : b.level === 'WARNING_80'
                         ? 'bg-gradient-to-r from-[#FF9F0A] to-[#FFD60A]'
-                        : 'bg-gradient-to-r from-[#0A84FF] to-[#5AC8FA]'
+                        : 'bg-gradient-to-r from-[#0A0F4D] via-[#2528D0] to-[#7C3AED]'
                   }`}
                   style={{ width: `${Math.min(100, b.percentage)}%` }}
                 />

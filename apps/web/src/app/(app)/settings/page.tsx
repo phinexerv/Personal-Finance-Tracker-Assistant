@@ -112,7 +112,7 @@ export default function SettingsPage() {
             <div>
               <label className="block text-xs text-[var(--text-secondary)]">Tema Tampilan</label>
               <Button type="button" variant="secondary" onClick={toggleTheme} className="mt-1 w-full">
-                Tema: {theme === 'dark' ? 'Dark Glass (Gelap)' : 'Light Glass (Terang)'}
+                Tema: {theme === 'dark' ? 'Dark Glass (Gelap)' : 'Pearl Glass (Terang)'}
               </Button>
             </div>
           </div>

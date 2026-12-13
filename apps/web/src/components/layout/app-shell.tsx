@@ -8,7 +8,7 @@ import {
   BarChart3,
   Bot,
   CalendarClock,
-  LayoutDashboard,
+  Home,
   Moon,
   PieChart,
   Plus,
@@ -22,15 +22,23 @@ import { useAppContext } from '@/components/providers';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
 
 const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', label: 'Beranda', icon: Home },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
   { href: '/wallets', label: 'Dompet', icon: Wallet },
   { href: '/budgets', label: 'Anggaran', icon: PieChart },
   { href: '/goals', label: 'Target', icon: Target },
   { href: '/bills', label: 'Tagihan', icon: CalendarClock },
-  { href: '/reports', label: 'Laporan', icon: BarChart3 },
+  { href: '/reports', label: 'Analitik', icon: BarChart3 },
   { href: '/assistant', label: 'Asisten AI', icon: Bot },
   { href: '/settings', label: 'Pengaturan', icon: Settings },
+];
+
+const MOBILE_DOCK_ITEMS = [
+  NAV_ITEMS[0], // Beranda
+  NAV_ITEMS[6], // Analitik
+  NAV_ITEMS[4], // Target
+  NAV_ITEMS[2], // Dompet
+  NAV_ITEMS[7], // Asisten AI
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -47,11 +55,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
-      {/* Desktop Floating iOS / iPadOS Liquid Glass Sidebar */}
+      {/* Desktop Floating Pearl Glass Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-4 md:left-4 ios-glass-strong rounded-[28px] p-4 z-30">
         <div className="flex items-center justify-between px-1 py-1">
           <Link href="/dashboard" className="group flex items-center gap-3">
-            <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-gradient-to-br from-[#5AC8FA] via-[#0A84FF] to-[#5856D6] text-white font-bold text-sm shadow-ios-glow border border-white/40">
+            <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-sm shadow-ios-glow border border-white/30">
               <span>FT</span>
             </span>
             <div className="leading-tight">
@@ -59,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 FinTrack
               </span>
               <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Finance Assistant
+                Finance AI
               </span>
             </div>
           </Link>
@@ -69,14 +77,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Ubah tema terang/gelap"
             className="ios-glass-pill rounded-full p-2 text-[var(--text-primary)] hover:scale-105 transition-transform"
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-primary" />}
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Moon className="h-4 w-4 text-[#0B0D14]" />
+            )}
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => setQuickAddOpen(true)}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#2B95FF] via-[#0A84FF] to-[#0066E6] border border-white/35 px-4 py-2.5 text-sm font-semibold text-white shadow-ios-glow transition-all hover:brightness-110 active:scale-[0.98]"
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] border border-white/15 px-4 py-2.5 text-sm font-semibold text-white shadow-ios-obsidian transition-all hover:opacity-90 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4 stroke-[2.5]" />
           <span>Transaksi Baru</span>
@@ -93,10 +105,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`relative z-10 flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm transition-all duration-200 ${
                   active
                     ? 'ios-nav-active'
-                    : 'font-medium text-[var(--text-secondary)] hover:bg-white/10 hover:text-[var(--text-primary)]'
+                    : 'font-medium text-[var(--text-secondary)] hover:bg-surface-muted hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-primary dark:text-white' : ''}`} />
+                <Icon className="h-4 w-4 shrink-0" />
                 <span>{item.label}</span>
               </Link>
             );
@@ -105,20 +117,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="mt-4 border-t border-[var(--hairline)] pt-3 px-2 flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
           <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-income shadow-[0_0_8px_rgba(48,209,88,0.7)]" />
-            AI Siap
+            <span className="h-2 w-2 rounded-full bg-income" />
+            AI Aktif
           </span>
-          <span className="opacity-75">iOS Glass</span>
+          <span className="opacity-75">Pearl Glass</span>
         </div>
       </aside>
 
-      {/* Mobile Floating Frosted Top Header */}
-      <header className="sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between ios-glass-strong rounded-2xl px-4 py-2.5 md:hidden">
+      {/* Mobile Floating Top Bar */}
+      <header className="sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between ios-glass-strong rounded-full px-4 py-2 md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#5AC8FA] via-[#0A84FF] to-[#5856D6] text-white font-bold text-xs shadow-ios-glow border border-white/35">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-xs shadow-ios-glow">
             FT
           </span>
-          <span className="ios-title text-base">FinTrack</span>
+          <span className="ios-title text-sm">FinTrack</span>
         </Link>
         <div className="flex items-center gap-2">
           <button
@@ -127,7 +139,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Ubah tema"
             className="ios-glass-pill rounded-full p-2 text-[var(--text-primary)]"
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-primary" />}
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-amber-300" />
+            ) : (
+              <Moon className="h-4 w-4 text-[#0B0D14]" />
+            )}
           </button>
           <Link
             href="/settings"
@@ -144,41 +160,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-6xl p-4 sm:p-6">{children}</div>
       </main>
 
-      {/* Persistent Floating Action Pill "+ Transaksi" on Mobile */}
-      <button
-        type="button"
-        onClick={() => setQuickAddOpen(true)}
-        aria-label="Tambah Transaksi Cepat"
-        className="fixed bottom-24 right-4 z-40 flex items-center gap-1.5 rounded-full bg-gradient-to-b from-[#2B95FF] via-[#0A84FF] to-[#0066E6] px-4 py-3 text-sm font-semibold text-white shadow-ios-glow border border-white/40 hover:brightness-110 active:scale-95 md:hidden"
-      >
-        <Plus className="h-4 w-4 stroke-[2.6]" />
-        <span>Transaksi</span>
-      </button>
+      {/* Mobile Reference-Style Floating Glass Pill Dock + Separate Obsidian Black Circle FAB */}
+      <div className="fixed bottom-4 inset-x-4 z-40 flex items-center justify-between gap-3 md:hidden pointer-events-none">
+        <nav
+          aria-label="Navigasi Bawah"
+          className="pointer-events-auto ios-glass-strong flex flex-1 items-center justify-around rounded-full px-2 py-2"
+        >
+          {MOBILE_DOCK_ITEMS.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                className={`flex h-10 w-10 items-center justify-center rounded-full transition-all ${
+                  active
+                    ? 'bg-primary/15 text-primary dark:bg-primary/35 dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="h-[19px] w-[19px]" />
+              </Link>
+            );
+          })}
+        </nav>
 
-      {/* Mobile iOS Liquid Glass Floating Tab Dock */}
-      <nav
-        aria-label="Navigasi Bawah"
-        className="fixed bottom-3 inset-x-3 z-30 grid grid-cols-5 ios-glass-strong rounded-[26px] p-1.5 md:hidden"
-      >
-        {[NAV_ITEMS[0], NAV_ITEMS[1], NAV_ITEMS[2], NAV_ITEMS[7], NAV_ITEMS[6]].map((item) => {
-          const active = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 rounded-[20px] py-1.5 text-[10px] font-semibold transition-all ${
-                active
-                  ? 'bg-primary/20 text-primary dark:bg-white/15 dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label="Tambah Transaksi Cepat"
+          className="pointer-events-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0B0D14] dark:bg-gradient-to-br dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-ios-obsidian border border-white/20 hover:scale-105 active:scale-95 transition-transform"
+        >
+          <Plus className="h-6 w-6 stroke-[2.4]" />
+        </button>
+      </div>
 
       <QuickAddTransactionModal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </div>
