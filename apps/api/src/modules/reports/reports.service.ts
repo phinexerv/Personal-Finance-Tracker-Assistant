@@ -39,7 +39,8 @@ export class ReportsService {
     const monthStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0));
     const monthEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
 
-    const trendStart = new Date(Date.UTC(year, month - 6, 1, 0, 0, 0));
+    // 12-month inclusive window [month - 11 .. month]
+    const trendStart = new Date(Date.UTC(year, month - 12, 1, 0, 0, 0));
     const upcomingEnd = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
     const [
@@ -47,17 +48,30 @@ export class ReportsService {
       accounts,
       categories,
       trendTxRaw,
+      earliestTx,
       recentTransactions,
       rawBudgets,
       upcomingBills,
     ] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { fullName: true, email: true, avatarUrl: true, defaultCurrency: true },
+        select: {
+          fullName: true,
+          email: true,
+          avatarUrl: true,
+          defaultCurrency: true,
+          createdAt: true,
+        },
       }),
       this.prisma.account.findMany({
         where: { userId, deletedAt: null, isArchived: false },
-        select: { currency: true, currentBalance: true, includeInNetWorth: true },
+        select: {
+          currency: true,
+          initialBalance: true,
+          currentBalance: true,
+          includeInNetWorth: true,
+          createdAt: true,
+        },
       }),
       this.prisma.category.findMany({
         where: { userId, deletedAt: null },
@@ -71,6 +85,11 @@ export class ReportsService {
           date: { gte: trendStart, lte: monthEnd },
         },
         select: { type: true, baseAmount: true, date: true, categoryId: true },
+      }),
+      this.prisma.transaction.findFirst({
+        where: { userId, deletedAt: null },
+        orderBy: { date: 'asc' },
+        select: { date: true },
       }),
       this.prisma.transaction.findMany({
         where: { userId, deletedAt: null },
@@ -102,6 +121,25 @@ export class ReportsService {
 
     const defaultCurrency = user?.defaultCurrency ?? 'IDR';
 
+    // Determine earliest activity date (install/signup, first wallet/balance entry, or first transaction)
+    const candidateDates: Date[] = [];
+    if (user?.createdAt) candidateDates.push(user.createdAt);
+    for (const acc of accounts) {
+      if (acc.createdAt) candidateDates.push(acc.createdAt);
+    }
+    if (earliestTx?.date) candidateDates.push(earliestTx.date);
+
+    const firstActiveDate =
+      candidateDates.length > 0
+        ? new Date(Math.min(...candidateDates.map((d) => d.getTime())))
+        : new Date();
+    const firstActiveYear = firstActiveDate.getUTCFullYear();
+    const firstActiveMonth = firstActiveDate.getUTCMonth() + 1;
+    const firstMonthStartMs = Date.UTC(firstActiveYear, firstActiveMonth - 1, 1, 0, 0, 0);
+    const rawSpanMonths = (year - firstActiveYear) * 12 + (month - firstActiveMonth) + 1;
+    const activeMonthsCount = Math.max(1, Math.min(12, rawSpanMonths));
+    const firstActiveLabel = `${MONTH_LABELS_ID[firstActiveMonth - 1]} ${firstActiveYear}`;
+
     // 1. Saldo total per mata uang & saldo total default currency
     const balanceByCurrency: Record<string, Decimal> = {};
     for (const acc of accounts) {
@@ -110,20 +148,87 @@ export class ReportsService {
         acc.currentBalance.toString(),
       );
     }
-    const totalBalance = toFixedMoneyString(balanceByCurrency[defaultCurrency] ?? new Decimal(0));
+    const totalBalanceDec = balanceByCurrency[defaultCurrency] ?? new Decimal(0);
+    const totalBalance = toFixedMoneyString(totalBalanceDec);
 
-    // 2. Single-pass: Arus kas bulan ini, pengeluaran per kategori, & tren 6 bulan
-    const trendBuckets = new Map<string, { label: string; income: Decimal; expense: Decimal }>();
-    for (let i = 5; i >= 0; i -= 1) {
-      const d = new Date(Date.UTC(year, month - 1 - i, 1));
-      const y = d.getUTCFullYear();
-      const m = d.getUTCMonth() + 1;
+    // 2. Single-pass: Arus kas bulan ini, pengeluaran per kategori, & tren 12 bulan
+    interface BucketAccum {
+      period: string;
+      label: string;
+      startMs: number;
+      endMs: number;
+      income: Decimal;
+      expense: Decimal;
+      initialAdded: Decimal;
+    }
+
+    const monthlyBuckets = new Map<string, BucketAccum>();
+    for (let i = 11; i >= 0; i -= 1) {
+      const startD = new Date(Date.UTC(year, month - 1 - i, 1, 0, 0, 0));
+      const y = startD.getUTCFullYear();
+      const m = startD.getUTCMonth() + 1;
+      const endD = new Date(Date.UTC(y, m, 0, 23, 59, 59, 999));
       const key = `${y}-${String(m).padStart(2, '0')}`;
-      trendBuckets.set(key, {
-        label: `${MONTH_LABELS_ID[m - 1]} ${y}`,
+      monthlyBuckets.set(key, {
+        period: key,
+        label: `${MONTH_LABELS_ID[m - 1]} ${String(y).slice(-2)}`,
+        startMs: startD.getTime(),
+        endMs: endD.getTime(),
         income: new Decimal(0),
         expense: new Decimal(0),
+        initialAdded: new Decimal(0),
       });
+    }
+
+    // 1-Bulan series: 6 × 5-day intervals covering the last 30 days ending today (or monthEnd)
+    const refEndMs = Math.min(Date.now(), monthEnd.getTime());
+    const refEndDay = new Date(refEndMs);
+    const endDayUtcMs = Date.UTC(
+      refEndDay.getUTCFullYear(),
+      refEndDay.getUTCMonth(),
+      refEndDay.getUTCDate(),
+      23,
+      59,
+      59,
+      999,
+    );
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const oneMonthBuckets: BucketAccum[] = [];
+    for (let i = 5; i >= 0; i -= 1) {
+      const bEndMs = endDayUtcMs - i * 5 * DAY_MS;
+      const bStartMs = bEndMs - 5 * DAY_MS + 1;
+      const endDt = new Date(bEndMs);
+      const startDt = new Date(bStartMs);
+      const sDay = startDt.getUTCDate();
+      const eDay = endDt.getUTCDate();
+      const eMon = MONTH_LABELS_ID[endDt.getUTCMonth()];
+      oneMonthBuckets.push({
+        period: endDt.toISOString().slice(0, 10),
+        label: `${sDay}–${eDay} ${eMon}`,
+        startMs: bStartMs,
+        endMs: bEndMs,
+        income: new Decimal(0),
+        expense: new Decimal(0),
+        initialAdded: new Decimal(0),
+      });
+    }
+
+    // Attribute wallet initial balances to the bucket when each wallet was added
+    for (const acc of accounts) {
+      if (!acc.includeInNetWorth || acc.currency !== defaultCurrency) continue;
+      const initDec = new Decimal(acc.initialBalance.toString());
+      if (initDec.isZero()) continue;
+      const accMs = acc.createdAt.getTime();
+      const key = `${acc.createdAt.getUTCFullYear()}-${String(acc.createdAt.getUTCMonth() + 1).padStart(2, '0')}`;
+      const mb = monthlyBuckets.get(key);
+      if (mb) mb.initialAdded = mb.initialAdded.plus(initDec);
+
+      for (const ob of oneMonthBuckets) {
+        if (accMs >= ob.startMs && accMs <= ob.endMs) {
+          ob.initialAdded = ob.initialAdded.plus(initDec);
+          break;
+        }
+      }
     }
 
     let incomeDec = new Decimal(0);
@@ -151,11 +256,57 @@ export class ReportsService {
       }
 
       const key = `${tx.date.getUTCFullYear()}-${String(tx.date.getUTCMonth() + 1).padStart(2, '0')}`;
-      const bucket = trendBuckets.get(key);
-      if (!bucket) continue;
-      if (tx.type === 'INCOME') bucket.income = bucket.income.plus(val);
-      if (tx.type === 'EXPENSE') bucket.expense = bucket.expense.plus(val);
+      const bucket = monthlyBuckets.get(key);
+      if (bucket) {
+        if (tx.type === 'INCOME') bucket.income = bucket.income.plus(val);
+        if (tx.type === 'EXPENSE') bucket.expense = bucket.expense.plus(val);
+      }
+
+      for (const ob of oneMonthBuckets) {
+        if (txMs >= ob.startMs && txMs <= ob.endMs) {
+          if (tx.type === 'INCOME') ob.income = ob.income.plus(val);
+          if (tx.type === 'EXPENSE') ob.expense = ob.expense.plus(val);
+          break;
+        }
+      }
     }
+
+    const buildSeriesWithBalance = (buckets: BucketAccum[], cutoffMs: number) => {
+      const balances: Decimal[] = new Array(buckets.length).fill(new Decimal(0));
+      if (buckets.length > 0) {
+        balances[buckets.length - 1] = totalBalanceDec;
+        for (let i = buckets.length - 1; i >= 1; i -= 1) {
+          const netChange = buckets[i].income
+            .minus(buckets[i].expense)
+            .plus(buckets[i].initialAdded);
+          balances[i - 1] = Decimal.max(new Decimal(0), balances[i].minus(netChange));
+        }
+        for (let i = 0; i < buckets.length; i += 1) {
+          if (buckets[i].endMs < cutoffMs) {
+            balances[i] = new Decimal(0);
+          }
+        }
+      }
+      return buckets.map((b, idx) => ({
+        period: b.period,
+        label: b.label,
+        income: toFixedMoneyString(b.income),
+        expense: toFixedMoneyString(b.expense),
+        initialAdded: toFixedMoneyString(b.initialAdded),
+        net: toFixedMoneyString(b.income.minus(b.expense)),
+        balance: toFixedMoneyString(balances[idx]),
+      }));
+    };
+
+    const twelveMonthTrend = buildSeriesWithBalance(
+      Array.from(monthlyBuckets.values()),
+      firstMonthStartMs,
+    );
+    const sixMonthTrend = twelveMonthTrend.slice(-6);
+    const oneMonthTrend = buildSeriesWithBalance(
+      oneMonthBuckets,
+      firstActiveDate.getTime() - DAY_MS,
+    );
 
     const netDec = incomeDec.minus(expenseDec);
     const savingsRate = incomeDec.isZero()
@@ -207,16 +358,13 @@ export class ReportsService {
       };
     });
 
-    const sixMonthTrend = Array.from(trendBuckets.entries()).map(([period, data]) => ({
-      period,
-      label: data.label,
-      income: toFixedMoneyString(data.income),
-      expense: toFixedMoneyString(data.expense),
-      net: toFixedMoneyString(data.income.minus(data.expense)),
-    }));
-
     return {
       period: { month, year },
+      historyMeta: {
+        firstActiveDate: firstActiveDate.toISOString(),
+        firstActiveLabel,
+        activeMonthsCount,
+      },
       user: user
         ? {
             fullName: user.fullName,
@@ -236,7 +384,9 @@ export class ReportsService {
         savingsRate,
       },
       expenseByCategory,
+      oneMonthTrend,
       sixMonthTrend,
+      twelveMonthTrend,
       budgets,
       recentTransactions: recentTransactions.map((t) => ({
         id: t.id,
