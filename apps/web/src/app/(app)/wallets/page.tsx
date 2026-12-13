@@ -1,10 +1,14 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { formatCurrency } from '@fintrack/shared';
+import { formatCurrency, type IndonesianInstitution } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import {
+  InstitutionPicker,
+  type WalletAccountType,
+} from '@/components/wallets/institution-picker';
 
 interface WalletItem {
   id: string;
@@ -12,14 +16,45 @@ interface WalletItem {
   type: string;
   currency: string;
   currentBalance: string;
+  institutionName?: string | null;
   color: string;
 }
+
+const ACCOUNT_TYPE_LABELS: Record<string, string> = {
+  CASH: 'Tunai',
+  BANK: 'Rekening Bank',
+  EWALLET: 'E-Wallet',
+  CREDIT_CARD: 'Kartu Kredit',
+  SAVINGS: 'Tabungan',
+  INVESTMENT: 'Investasi',
+};
+
+const DEFAULT_TYPE_COLOR: Record<WalletAccountType, string> = {
+  CASH: '#10B981',
+  BANK: '#00529C',
+  EWALLET: '#00D8FF',
+  CREDIT_CARD: '#F59E0B',
+  SAVINGS: '#6366F1',
+  INVESTMENT: '#8B5CF6',
+};
+
+const DEFAULT_TYPE_ICON: Record<WalletAccountType, string> = {
+  CASH: 'banknote',
+  BANK: 'landmark',
+  EWALLET: 'smartphone',
+  CREDIT_CARD: 'credit-card',
+  SAVINGS: 'piggy-bank',
+  INVESTMENT: 'trending-up',
+};
 
 export default function WalletsPage() {
   const { toast, refreshTick, triggerRefresh } = useAppContext();
   const [wallets, setWallets] = useState<WalletItem[]>([]);
+  const [selectedInstitution, setSelectedInstitution] = useState<IndonesianInstitution | null>(
+    null,
+  );
   const [name, setName] = useState('');
-  const [type, setType] = useState<'CASH' | 'BANK' | 'EWALLET' | 'CREDIT_CARD'>('EWALLET');
+  const [type, setType] = useState<WalletAccountType>('BANK');
   const [initialBalance, setInitialBalance] = useState('0');
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
@@ -39,19 +74,65 @@ export default function WalletsPage() {
       .catch(() => undefined);
   }, [refreshTick]);
 
+  function handleSelectInstitution(inst: IndonesianInstitution | null) {
+    const prevName = selectedInstitution?.name;
+    setSelectedInstitution(inst);
+
+    if (!inst) {
+      if (prevName && name === prevName) {
+        setName('');
+      }
+      return;
+    }
+
+    // Auto-fill wallet name if empty or still matching previous institution selection
+    if (!name.trim() || (prevName && name === prevName)) {
+      setName(inst.name);
+    }
+
+    // Auto-sync wallet type so selecting BRI never stays stuck on E-Wallet (and vice versa)
+    if (inst.type === 'EWALLET') {
+      setType('EWALLET');
+    } else if (inst.type === 'BANK' && type !== 'CREDIT_CARD' && type !== 'SAVINGS') {
+      setType('BANK');
+    }
+  }
+
+  function handleTypeChange(nextType: WalletAccountType) {
+    setType(nextType);
+    if (nextType === 'CASH' || nextType === 'INVESTMENT') {
+      if (selectedInstitution && name === selectedInstitution.name) {
+        setName('');
+      }
+      setSelectedInstitution(null);
+    } else if (
+      selectedInstitution &&
+      ((nextType === 'EWALLET' && selectedInstitution.type !== 'EWALLET') ||
+        ((nextType === 'BANK' || nextType === 'CREDIT_CARD' || nextType === 'SAVINGS') &&
+          selectedInstitution.type !== 'BANK'))
+    ) {
+      if (name === selectedInstitution.name) {
+        setName('');
+      }
+      setSelectedInstitution(null);
+    }
+  }
+
   async function handleAddWallet(e: React.FormEvent) {
     e.preventDefault();
     try {
       await apiClient.createAccount({
-        name,
+        name: name.trim(),
         type,
         currency: 'IDR',
         initialBalance,
-        color: '#00D8FF',
-        icon: 'wallet',
+        institutionName: selectedInstitution?.name,
+        color: selectedInstitution?.color ?? DEFAULT_TYPE_COLOR[type],
+        icon: selectedInstitution?.icon ?? DEFAULT_TYPE_ICON[type],
         includeInNetWorth: true,
       });
       toast('Dompet baru berhasil ditambahkan', 'success');
+      setSelectedInstitution(null);
       setName('');
       setInitialBalance('0');
       triggerRefresh();
@@ -91,11 +172,16 @@ export default function WalletsPage() {
             <Card key={w.id} className="p3-wallet-card">
               <div className="flex items-center justify-between">
                 <span className="inline-block -skew-x-12 bg-primary/20 border border-primary/40 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-primary">
-                  <span className="inline-block skew-x-12">{w.type}</span>
+                  <span className="inline-block skew-x-12">
+                    {ACCOUNT_TYPE_LABELS[w.type] ?? w.type}
+                  </span>
                 </span>
                 <span className="h-3 w-3 rounded-full ring-2 ring-white/30" style={{ backgroundColor: w.color }} />
               </div>
               <h2 className="mt-2 text-lg font-bold">{w.name}</h2>
+              {w.institutionName && w.institutionName.toLowerCase() !== w.name.toLowerCase() && (
+                <p className="text-xs text-[var(--text-secondary)]">{w.institutionName}</p>
+              )}
               <p className="mt-3 text-2xl font-extrabold tabular-nums">
                 {formatCurrency(w.currentBalance, w.currency)}
               </p>
@@ -105,13 +191,24 @@ export default function WalletsPage() {
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
+        <Card className="relative z-20">
           <h2 className="p3-title text-base">Tambah Dompet Baru</h2>
           <form onSubmit={handleAddWallet} className="mt-4 space-y-3">
+            {type !== 'CASH' && (
+              <InstitutionPicker
+                walletType={type}
+                selected={selectedInstitution}
+                onSelect={handleSelectInstitution}
+              />
+            )}
             <input
               type="text"
               required
-              placeholder="Nama dompet (mis. GoPay, BCA)"
+              placeholder={
+                type === 'CASH'
+                  ? 'Nama dompet tunai (mis. Dompet Utama, Kas Kecil)'
+                  : 'Nama dompet / label (mis. BCA Utama, GoPay Harian)'
+              }
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
@@ -119,13 +216,15 @@ export default function WalletsPage() {
             <div className="grid grid-cols-2 gap-3">
               <select
                 value={type}
-                onChange={(e) => setType(e.target.value as typeof type)}
+                onChange={(e) => handleTypeChange(e.target.value as WalletAccountType)}
                 className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
               >
-                <option value="CASH">Tunai</option>
                 <option value="BANK">Rekening Bank</option>
                 <option value="EWALLET">E-Wallet</option>
+                <option value="CASH">Tunai</option>
                 <option value="CREDIT_CARD">Kartu Kredit</option>
+                <option value="SAVINGS">Tabungan</option>
+                <option value="INVESTMENT">Investasi</option>
               </select>
               <input
                 type="number"
@@ -140,7 +239,7 @@ export default function WalletsPage() {
           </form>
         </Card>
 
-        <Card>
+        <Card className="relative z-10">
           <h2 className="p3-title text-base">Transfer Antar Dompet</h2>
           <form onSubmit={handleTransfer} className="mt-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
