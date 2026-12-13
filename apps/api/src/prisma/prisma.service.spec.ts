@@ -19,7 +19,7 @@ describe('buildRuntimeDatabaseUrl', () => {
     );
     expect(result).toContain('aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres');
     expect(result).toContain('pgbouncer=true');
-    expect(result).toContain('connection_limit=1');
+    expect(result).toContain('connection_limit=3');
     expect(result).toContain('pool_timeout=20');
   });
 

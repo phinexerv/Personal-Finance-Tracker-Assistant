@@ -15,6 +15,11 @@ import {
 } from 'recharts';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
+import {
+  extractUserProfile,
+  fetchDashboardDeduplicated,
+  getCachedDashboard,
+} from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { Card, EmptyState, Skeleton } from '@/components/ui/primitives';
 import {
@@ -25,6 +30,11 @@ import {
 } from '@/components/finance/analytics-widgets';
 
 interface DashboardData {
+  user?: {
+    fullName: string;
+    email: string;
+    avatarUrl: string | null;
+  };
   currency: string;
   totalBalance: string;
   cashflow: { income: string; expense: string; net: string; savingsRate: number };
@@ -82,32 +92,52 @@ function formatShortDate(iso: string): string {
 }
 
 export default function DashboardPage() {
-  const { refreshTick, theme } = useAppContext();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [userName, setUserName] = useState<string>('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { refreshTick, theme, profile, updateProfile } = useAppContext();
+  const [data, setData] = useState<DashboardData | null>(() =>
+    getCachedDashboard<DashboardData>(),
+  );
+  const [loading, setLoading] = useState<boolean>(() => !getCachedDashboard<DashboardData>());
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      apiClient.getDashboard(),
-      apiClient.getMe().catch(() => null),
-    ])
-      .then(([dashRes, meRes]) => {
-        setData(dashRes as unknown as DashboardData);
-        if (meRes) {
-          if (typeof meRes.fullName === 'string') {
-            setUserName(meRes.fullName.trim());
-          }
-          setAvatarUrl(
-            typeof meRes.avatarUrl === 'string' && meRes.avatarUrl ? meRes.avatarUrl : null,
-          );
+    let active = true;
+    const cached = getCachedDashboard<DashboardData>();
+    if (cached && !data) {
+      setData(cached);
+      setLoading(false);
+    } else if (!cached && !data) {
+      setLoading(true);
+    }
+
+    fetchDashboardDeduplicated(() => apiClient.getDashboard())
+      .then((dashRes) => {
+        if (!active) return;
+        const typed = dashRes as unknown as DashboardData;
+        setData(typed);
+        if (typed.user) {
+          const parsed = extractUserProfile(typed.user as unknown as Record<string, unknown>);
+          if (parsed) updateProfile(parsed);
+        } else if (!profile) {
+          apiClient
+            .getMe()
+            .then((me) => {
+              const parsed = extractUserProfile(me);
+              if (parsed) updateProfile(parsed);
+            })
+            .catch(() => undefined);
         }
       })
       .catch(() => undefined)
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [refreshTick]);
+
+  const userName = profile?.fullName ?? data?.user?.fullName ?? '';
+  const avatarUrl = profile?.avatarUrl ?? data?.user?.avatarUrl ?? null;
 
   const todayFormatted = new Intl.DateTimeFormat('id-ID', {
     weekday: 'short',

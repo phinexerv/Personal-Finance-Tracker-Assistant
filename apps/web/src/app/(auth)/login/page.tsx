@@ -5,12 +5,17 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Moon, Sun } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import {
+  clearClientCache,
+  extractUserProfile,
+  fetchDashboardDeduplicated,
+} from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { toast, theme, toggleTheme } = useAppContext();
+  const { toast, theme, toggleTheme, updateProfile } = useAppContext();
   const [email, setEmail] = useState('demo@fintrack.id');
   const [password, setPassword] = useState('Demo1234!');
   const [loading, setLoading] = useState(false);
@@ -19,7 +24,12 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await apiClient.login({ email, password, deviceName: 'Web Browser' });
+      clearClientCache();
+      const res = await apiClient.login({ email, password, deviceName: 'Web Browser' });
+      const parsed = extractUserProfile(res.user);
+      if (parsed) updateProfile(parsed);
+      // Warm dashboard data immediately during route transition
+      void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
       toast('Selamat datang kembali di FinTrack!', 'success');
       router.replace('/dashboard');
     } catch (err) {

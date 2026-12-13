@@ -49,7 +49,7 @@ function getInitials(name: string): string {
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { theme, toggleTheme, toast, triggerRefresh } = useAppContext();
+  const { theme, toggleTheme, toast, triggerRefresh, updateProfile } = useAppContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -104,6 +104,7 @@ export default function SettingsPage() {
         notifyBudgetAlerts,
         notifyBillReminders,
       });
+      updateProfile({ fullName: fullName.trim(), email, avatarUrl });
       triggerRefresh();
       toast('Profil & pengaturan berhasil disimpan', 'success');
     } catch (err) {

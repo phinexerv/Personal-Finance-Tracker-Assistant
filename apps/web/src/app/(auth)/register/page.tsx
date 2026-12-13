@@ -4,12 +4,17 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api';
+import {
+  clearClientCache,
+  extractUserProfile,
+  fetchDashboardDeduplicated,
+} from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { toast } = useAppContext();
+  const { toast, updateProfile } = useAppContext();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +24,11 @@ export default function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await apiClient.register({ fullName, email, password, defaultCurrency: 'IDR' });
+      clearClientCache();
+      const res = await apiClient.register({ fullName, email, password, defaultCurrency: 'IDR' });
+      const parsed = extractUserProfile(res.user);
+      if (parsed) updateProfile(parsed);
+      void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
       toast('Akun berhasil dibuat! Kategori bawaan telah disiapkan.', 'success');
       router.replace('/dashboard');
     } catch (err) {

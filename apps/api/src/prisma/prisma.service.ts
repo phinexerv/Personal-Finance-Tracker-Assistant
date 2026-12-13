@@ -24,7 +24,11 @@ export function buildRuntimeDatabaseUrl(rawUrl?: string): string | undefined {
 
     if (isServerless || isSupabasePooler) {
       if (!parsed.searchParams.has('connection_limit')) {
-        parsed.searchParams.set('connection_limit', isServerless ? '1' : '3');
+        // Supabase Transaction Pooler (:6543) supports 200+ concurrent clients and releases
+        // connections per query, so 3 parallel connections prevent query serialization
+        // while staying lightweight across serverless instances.
+        const defaultLimit = parsed.port === '6543' ? '3' : isServerless ? '1' : '3';
+        parsed.searchParams.set('connection_limit', defaultLimit);
       }
       if (!parsed.searchParams.has('pool_timeout')) {
         parsed.searchParams.set('pool_timeout', '20');

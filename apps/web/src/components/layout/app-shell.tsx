@@ -18,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { apiClient, hasStoredSession } from '@/lib/api';
+import { extractUserProfile } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
 import { MobileLiquidDock, type DockNavItem } from '@/components/layout/mobile-liquid-dock';
@@ -42,12 +43,6 @@ const MOBILE_DOCK_ITEMS: DockNavItem[] = [
   { href: '/assistant', label: 'Asisten', icon: Bot },
 ];
 
-interface UserProfileSummary {
-  fullName: string;
-  email: string;
-  avatarUrl: string | null;
-}
-
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'U';
@@ -61,26 +56,27 @@ function getInitials(name: string): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme, refreshTick } = useAppContext();
+  const { theme, toggleTheme, refreshTick, profile, updateProfile } = useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [profile, setProfile] = useState<UserProfileSummary | null>(null);
 
   useEffect(() => {
     if (!hasStoredSession()) {
       router.replace('/login');
       return;
     }
+    // On /dashboard, profile is returned inside /reports/dashboard in a single request,
+    // avoiding a duplicate cold-start round-trip. Fetch getMe only when needed.
+    if (profile && refreshTick === 0) return;
+    if (!profile && pathname === '/dashboard') return;
+
     apiClient
       .getMe()
       .then((res) => {
-        setProfile({
-          fullName: typeof res.fullName === 'string' ? res.fullName : 'Pengguna',
-          email: typeof res.email === 'string' ? res.email : '',
-          avatarUrl: typeof res.avatarUrl === 'string' && res.avatarUrl ? res.avatarUrl : null,
-        });
+        const parsed = extractUserProfile(res);
+        if (parsed) updateProfile(parsed);
       })
       .catch(() => undefined);
-  }, [router, refreshTick]);
+  }, [router, refreshTick, pathname]);
 
   const displayName = profile?.fullName || 'Memuat Profil...';
   const displaySub = profile?.email || 'Edit profil';

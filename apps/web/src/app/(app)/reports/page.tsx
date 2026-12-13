@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { fetchDashboardDeduplicated, getCachedDashboard } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
 import {
@@ -21,7 +22,9 @@ interface AnalyticsSnapshot {
 
 export default function ReportsPage() {
   const { toast, triggerRefresh, refreshTick } = useAppContext();
-  const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsSnapshot | null>(() =>
+    getCachedDashboard<AnalyticsSnapshot>(),
+  );
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string }>>([]);
@@ -37,7 +40,7 @@ export default function ReportsPage() {
   useEffect(() => {
     Promise.all([
       apiClient.getAccounts().catch(() => null),
-      apiClient.getDashboard().catch(() => null),
+      fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => null),
     ]).then(([accRes, dashRes]) => {
       if (accRes) {
         const list = accRes.accounts as unknown as Array<{ id: string; name: string }>;

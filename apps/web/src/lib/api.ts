@@ -1,6 +1,7 @@
 'use client';
 
 import { FinTrackApiClient, type AuthTokens, type TokenStorage } from '@fintrack/api-client';
+import { clearClientCache } from '@/lib/cache';
 
 const STORAGE_KEY = 'fintrack_tokens_v1';
 
@@ -21,6 +22,7 @@ const webTokenStorage: TokenStorage = {
     if (typeof window === 'undefined') return;
     if (!tokens) {
       window.localStorage.removeItem(STORAGE_KEY);
+      clearClientCache();
     } else {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tokens));
     }

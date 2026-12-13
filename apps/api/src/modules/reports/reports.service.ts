@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@fintrack/db';
 import Decimal from 'decimal.js';
 import PDFDocument from 'pdfkit';
-import { formatCurrency, toFixedMoneyString } from '@fintrack/shared';
+import { calculateBudgetStatus, formatCurrency, toFixedMoneyString } from '@fintrack/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BudgetsService } from '../budgets/budgets.service';
 
@@ -45,42 +45,23 @@ export class ReportsService {
     const [
       user,
       accounts,
-      monthTotals,
-      expenseByCategoryRaw,
+      categories,
       trendTxRaw,
       recentTransactions,
-      budgets,
+      rawBudgets,
       upcomingBills,
     ] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { defaultCurrency: true },
+        select: { fullName: true, email: true, avatarUrl: true, defaultCurrency: true },
       }),
       this.prisma.account.findMany({
         where: { userId, deletedAt: null, isArchived: false },
-        orderBy: { createdAt: 'asc' },
+        select: { currency: true, currentBalance: true, includeInNetWorth: true },
       }),
-      this.prisma.transaction.groupBy({
-        by: ['type'],
-        where: {
-          userId,
-          deletedAt: null,
-          type: { in: ['INCOME', 'EXPENSE'] },
-          date: { gte: monthStart, lte: monthEnd },
-        },
-        _sum: { baseAmount: true },
-      }),
-      this.prisma.transaction.groupBy({
-        by: ['categoryId'],
-        where: {
-          userId,
-          deletedAt: null,
-          type: 'EXPENSE',
-          date: { gte: monthStart, lte: monthEnd },
-          categoryId: { not: null },
-        },
-        _sum: { baseAmount: true },
-        orderBy: { _sum: { baseAmount: 'desc' } },
+      this.prisma.category.findMany({
+        where: { userId, deletedAt: null },
+        select: { id: true, name: true, color: true, icon: true },
       }),
       this.prisma.transaction.findMany({
         where: {
@@ -89,7 +70,7 @@ export class ReportsService {
           type: { in: ['INCOME', 'EXPENSE'] },
           date: { gte: trendStart, lte: monthEnd },
         },
-        select: { type: true, baseAmount: true, date: true },
+        select: { type: true, baseAmount: true, date: true, categoryId: true },
       }),
       this.prisma.transaction.findMany({
         where: { userId, deletedAt: null },
@@ -100,7 +81,13 @@ export class ReportsService {
         orderBy: { date: 'desc' },
         take: 10,
       }),
-      this.budgetsService.findForPeriod(userId, month, year),
+      this.prisma.budget.findMany({
+        where: { userId, month, year, deletedAt: null },
+        include: {
+          category: { select: { id: true, name: true, icon: true, color: true, type: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      }),
       this.prisma.bill.findMany({
         where: {
           userId,
@@ -125,51 +112,7 @@ export class ReportsService {
     }
     const totalBalance = toFixedMoneyString(balanceByCurrency[defaultCurrency] ?? new Decimal(0));
 
-    // 2. Arus kas bulan ini
-    let incomeDec = new Decimal(0);
-    let expenseDec = new Decimal(0);
-    for (const row of monthTotals) {
-      if (row.type === 'INCOME') incomeDec = new Decimal(row._sum.baseAmount?.toString() ?? '0');
-      if (row.type === 'EXPENSE') expenseDec = new Decimal(row._sum.baseAmount?.toString() ?? '0');
-    }
-    const netDec = incomeDec.minus(expenseDec);
-    const savingsRate = incomeDec.isZero()
-      ? 0
-      : netDec.dividedBy(incomeDec).times(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toNumber();
-
-    // 3. Pengeluaran per kategori (Pie/Donut chart)
-    const categoryIds = expenseByCategoryRaw
-      .map((r) => r.categoryId)
-      .filter((id): id is string => Boolean(id));
-    const categories = categoryIds.length
-      ? await this.prisma.category.findMany({
-          where: { id: { in: categoryIds } },
-          select: { id: true, name: true, color: true, icon: true },
-        })
-      : [];
-    const catMap = new Map(categories.map((c) => [c.id, c]));
-
-    const expenseByCategory = expenseByCategoryRaw.map((row) => {
-      const cat = row.categoryId ? catMap.get(row.categoryId) : undefined;
-      const amountDec = new Decimal(row._sum.baseAmount?.toString() ?? '0');
-      const percentage = expenseDec.isZero()
-        ? 0
-        : amountDec
-            .dividedBy(expenseDec)
-            .times(100)
-            .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
-            .toNumber();
-      return {
-        categoryId: row.categoryId,
-        name: cat?.name ?? 'Tanpa Kategori',
-        color: cat?.color ?? '#64748B',
-        icon: cat?.icon ?? 'tag',
-        amount: toFixedMoneyString(amountDec),
-        percentage,
-      };
-    });
-
-    // 4. Tren 6 bulan terakhir (Line/Bar chart)
+    // 2. Single-pass: Arus kas bulan ini, pengeluaran per kategori, & tren 6 bulan
     const trendBuckets = new Map<string, { label: string; income: Decimal; expense: Decimal }>();
     for (let i = 5; i >= 0; i -= 1) {
       const d = new Date(Date.UTC(year, month - 1 - i, 1));
@@ -182,13 +125,87 @@ export class ReportsService {
         expense: new Decimal(0),
       });
     }
+
+    let incomeDec = new Decimal(0);
+    let expenseDec = new Decimal(0);
+    const spentByCatDec = new Map<string, Decimal>();
+    const monthStartMs = monthStart.getTime();
+    const monthEndMs = monthEnd.getTime();
+
     for (const tx of trendTxRaw) {
+      const val = new Decimal(tx.baseAmount.toString());
+      const txMs = tx.date.getTime();
+
+      if (txMs >= monthStartMs && txMs <= monthEndMs) {
+        if (tx.type === 'INCOME') {
+          incomeDec = incomeDec.plus(val);
+        } else if (tx.type === 'EXPENSE') {
+          expenseDec = expenseDec.plus(val);
+          if (tx.categoryId) {
+            spentByCatDec.set(
+              tx.categoryId,
+              (spentByCatDec.get(tx.categoryId) ?? new Decimal(0)).plus(val),
+            );
+          }
+        }
+      }
+
       const key = `${tx.date.getUTCFullYear()}-${String(tx.date.getUTCMonth() + 1).padStart(2, '0')}`;
       const bucket = trendBuckets.get(key);
       if (!bucket) continue;
-      if (tx.type === 'INCOME') bucket.income = bucket.income.plus(tx.baseAmount.toString());
-      if (tx.type === 'EXPENSE') bucket.expense = bucket.expense.plus(tx.baseAmount.toString());
+      if (tx.type === 'INCOME') bucket.income = bucket.income.plus(val);
+      if (tx.type === 'EXPENSE') bucket.expense = bucket.expense.plus(val);
     }
+
+    const netDec = incomeDec.minus(expenseDec);
+    const savingsRate = incomeDec.isZero()
+      ? 0
+      : netDec
+          .dividedBy(incomeDec)
+          .times(100)
+          .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
+          .toNumber();
+
+    // 3. Pengeluaran per kategori (terurut menurun)
+    const catMap = new Map(categories.map((c) => [c.id, c]));
+    const expenseByCategory = Array.from(spentByCatDec.entries())
+      .sort((a, b) => b[1].comparedTo(a[1]))
+      .map(([categoryId, amountDec]) => {
+        const cat = catMap.get(categoryId);
+        const percentage = expenseDec.isZero()
+          ? 0
+          : amountDec
+              .dividedBy(expenseDec)
+              .times(100)
+              .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
+              .toNumber();
+        return {
+          categoryId,
+          name: cat?.name ?? 'Tanpa Kategori',
+          color: cat?.color ?? '#64748B',
+          icon: cat?.icon ?? 'tag',
+          amount: toFixedMoneyString(amountDec),
+          percentage,
+        };
+      });
+
+    // 4. Status anggaran bulan ini (tanpa query DB tambahan)
+    const budgets = rawBudgets.map((b) => {
+      const spent = toFixedMoneyString(spentByCatDec.get(b.categoryId) ?? new Decimal(0));
+      const status = calculateBudgetStatus(spent, b.limitAmount.toString());
+      return {
+        id: b.id,
+        categoryId: b.categoryId,
+        category: b.category,
+        month: b.month,
+        year: b.year,
+        currency: b.currency,
+        rolloverUnused: b.rolloverUnused,
+        alertAt80Sent: b.alertAt80Sent,
+        alertAt100Sent: b.alertAt100Sent,
+        ...status,
+      };
+    });
 
     const sixMonthTrend = Array.from(trendBuckets.entries()).map(([period, data]) => ({
       period,
@@ -200,6 +217,13 @@ export class ReportsService {
 
     return {
       period: { month, year },
+      user: user
+        ? {
+            fullName: user.fullName,
+            email: user.email,
+            avatarUrl: user.avatarUrl,
+          }
+        : undefined,
       currency: defaultCurrency,
       totalBalance,
       totalsByCurrency: Object.fromEntries(

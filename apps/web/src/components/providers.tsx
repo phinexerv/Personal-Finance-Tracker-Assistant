@@ -1,6 +1,11 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  getCachedProfile,
+  setCachedProfile,
+  type CachedUserProfile,
+} from '@/lib/cache';
 
 interface ToastItem {
   id: string;
@@ -14,6 +19,8 @@ interface AppContextValue {
   toast: (title: string, variant?: ToastItem['variant']) => void;
   refreshTick: number;
   triggerRefresh: () => void;
+  profile: CachedUserProfile | null;
+  updateProfile: (next: CachedUserProfile | null) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -22,12 +29,23 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [profile, setProfileState] = useState<CachedUserProfile | null>(null);
 
   useEffect(() => {
     const saved = window.localStorage.getItem('fintrack_theme_v2');
     const initial = saved === 'dark' || saved === 'light' ? saved : 'light';
     setTheme(initial);
     document.documentElement.classList.toggle('dark', initial === 'dark');
+
+    const cached = getCachedProfile();
+    if (cached) {
+      setProfileState(cached);
+    }
+  }, []);
+
+  const updateProfile = useCallback((next: CachedUserProfile | null) => {
+    setProfileState(next);
+    setCachedProfile(next);
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -50,7 +68,17 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const triggerRefresh = useCallback(() => setRefreshTick((n) => n + 1), []);
 
   return (
-    <AppContext.Provider value={{ theme, toggleTheme, toast, refreshTick, triggerRefresh }}>
+    <AppContext.Provider
+      value={{
+        theme,
+        toggleTheme,
+        toast,
+        refreshTick,
+        triggerRefresh,
+        profile,
+        updateProfile,
+      }}
+    >
       {children}
       <div
         aria-live="polite"
