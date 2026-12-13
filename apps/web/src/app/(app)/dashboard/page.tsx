@@ -85,6 +85,7 @@ export default function DashboardPage() {
   const { refreshTick, theme } = useAppContext();
   const [data, setData] = useState<DashboardData | null>(null);
   const [userName, setUserName] = useState<string>('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -95,8 +96,13 @@ export default function DashboardPage() {
     ])
       .then(([dashRes, meRes]) => {
         setData(dashRes as unknown as DashboardData);
-        if (meRes && typeof meRes.fullName === 'string') {
-          setUserName(meRes.fullName.trim());
+        if (meRes) {
+          if (typeof meRes.fullName === 'string') {
+            setUserName(meRes.fullName.trim());
+          }
+          setAvatarUrl(
+            typeof meRes.avatarUrl === 'string' && meRes.avatarUrl ? meRes.avatarUrl : null,
+          );
         }
       })
       .catch(() => undefined)
@@ -209,9 +215,13 @@ export default function DashboardPage() {
           <Link
             href="/settings"
             aria-label="Profil"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-xs font-bold text-white shadow-ios-glow border border-white/40"
+            className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-xs font-bold text-white shadow-ios-glow ring-2 ring-white/80 dark:ring-white/25 hover:scale-105 transition-transform"
           >
-            {initials}
+            {avatarUrl ? (
+              <img src={avatarUrl} alt={userName || 'Profil'} className="h-full w-full object-cover" />
+            ) : (
+              initials
+            )}
           </Link>
         </div>
       </div>

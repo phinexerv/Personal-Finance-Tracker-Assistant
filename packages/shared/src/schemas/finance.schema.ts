@@ -154,6 +154,20 @@ export const assistantChatSchema = z.object({
 
 export const updateSettingsSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
+  avatarUrl: z
+    .string()
+    .trim()
+    .max(500_000, 'Ukuran foto profil terlalu besar')
+    .refine(
+      (val) =>
+        val === '' ||
+        /^https?:\/\/.+/i.test(val) ||
+        /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(val),
+      { message: 'Format foto profil harus berupa gambar valid' },
+    )
+    .transform((val) => (val === '' ? null : val))
+    .nullable()
+    .optional(),
   defaultCurrency: z.string().length(3).toUpperCase().optional(),
   locale: z.enum(['id-ID', 'en-US']).optional(),
   timezone: z.string().max(50).optional(),

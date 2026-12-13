@@ -17,7 +17,7 @@ import {
   Target,
   Wallet,
 } from 'lucide-react';
-import { hasStoredSession } from '@/lib/api';
+import { apiClient, hasStoredSession } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
 
@@ -41,33 +41,78 @@ const MOBILE_DOCK_ITEMS = [
   NAV_ITEMS[7], // Asisten AI
 ];
 
+interface UserProfileSummary {
+  fullName: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  return parts
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme } = useAppContext();
+  const { theme, toggleTheme, refreshTick } = useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [profile, setProfile] = useState<UserProfileSummary | null>(null);
 
   useEffect(() => {
     if (!hasStoredSession()) {
       router.replace('/login');
+      return;
     }
-  }, [router]);
+    apiClient
+      .getMe()
+      .then((res) => {
+        setProfile({
+          fullName: typeof res.fullName === 'string' ? res.fullName : 'Pengguna',
+          email: typeof res.email === 'string' ? res.email : '',
+          avatarUrl: typeof res.avatarUrl === 'string' && res.avatarUrl ? res.avatarUrl : null,
+        });
+      })
+      .catch(() => undefined);
+  }, [router, refreshTick]);
+
+  const displayName = profile?.fullName || 'Memuat Profil...';
+  const displaySub = profile?.email || 'Edit profil';
+  const initials = getInitials(profile?.fullName || 'FT');
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
       {/* Desktop Floating Pearl Glass Sidebar */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-4 md:left-4 ios-glass-strong rounded-[28px] p-4 z-30">
-        <div className="flex items-center justify-between px-1 py-1">
-          <Link href="/dashboard" className="group flex items-center gap-3">
-            <span className="relative inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-sm shadow-ios-glow border border-white/30">
-              <span>FT</span>
-            </span>
-            <div className="leading-tight">
-              <span className="ios-title block text-base text-[var(--text-primary)] group-hover:text-primary transition-colors">
-                FinTrack
+        {/* User Profile Header (Name + Profile Photo) */}
+        <div className="flex items-center justify-between gap-2 px-1 py-1">
+          <Link
+            href="/settings"
+            title="Ubah nama & foto profil di Pengaturan"
+            className="group flex min-w-0 items-center gap-3"
+          >
+            {profile?.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={displayName}
+                className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white/85 dark:ring-white/25 shadow-md transition-transform group-hover:scale-105"
+              />
+            ) : (
+              <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-sm shadow-ios-glow ring-2 ring-white/75 dark:ring-white/25 transition-transform group-hover:scale-105">
+                <span>{initials}</span>
               </span>
-              <span className="text-[11px] font-medium text-[var(--text-secondary)]">
-                Finance AI
+            )}
+            <div className="min-w-0 leading-tight">
+              <span className="ios-title block truncate text-sm sm:text-[15px] text-[var(--text-primary)] group-hover:text-primary transition-colors">
+                {displayName}
+              </span>
+              <span className="block truncate text-[11px] font-medium text-[var(--text-secondary)]">
+                {displaySub}
               </span>
             </div>
           </Link>
@@ -75,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={toggleTheme}
             aria-label="Ubah tema terang/gelap"
-            className="ios-glass-pill rounded-full p-2 text-[var(--text-primary)] hover:scale-105 transition-transform"
+            className="ios-glass-pill shrink-0 rounded-full p-2 text-[var(--text-primary)] hover:scale-105 transition-transform"
           >
             {theme === 'dark' ? (
               <Sun className="h-4 w-4 text-amber-300" />
@@ -120,19 +165,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="h-2 w-2 rounded-full bg-income" />
             AI Aktif
           </span>
-          <span className="opacity-75">Pearl Glass</span>
+          <span className="opacity-75">FinTrack AI</span>
         </div>
       </aside>
 
-      {/* Mobile Floating Top Bar */}
-      <header className="sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between ios-glass-strong rounded-full px-4 py-2 md:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2.5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-xs shadow-ios-glow">
-            FT
-          </span>
-          <span className="ios-title text-sm">FinTrack</span>
+      {/* Mobile Floating Top Bar with User Photo & Name */}
+      <header className="sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between gap-2 ios-glass-strong rounded-full px-3.5 py-2 md:hidden">
+        <Link href="/settings" className="flex min-w-0 items-center gap-2.5">
+          {profile?.avatarUrl ? (
+            <img
+              src={profile.avatarUrl}
+              alt={displayName}
+              className="h-8 w-8 shrink-0 rounded-full object-cover ring-2 ring-white/80 dark:ring-white/25"
+            />
+          ) : (
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white font-bold text-xs shadow-ios-glow">
+              {initials}
+            </span>
+          )}
+          <span className="ios-title truncate text-sm">{displayName}</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={toggleTheme}

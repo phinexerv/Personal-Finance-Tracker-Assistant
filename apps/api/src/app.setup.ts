@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import helmet from 'helmet';
@@ -6,6 +7,11 @@ import { getEnv } from './config/env';
 
 export function configureApp(app: INestApplication): void {
   const env = getEnv();
+
+  const expressApp = app as NestExpressApplication;
+  if (typeof expressApp.useBodyParser === 'function') {
+    expressApp.useBodyParser('json', { limit: '2mb' });
+  }
 
   app.use(
     helmet({

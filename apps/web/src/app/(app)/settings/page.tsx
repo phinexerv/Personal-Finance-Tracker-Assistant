@@ -1,19 +1,63 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { Camera, Trash2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
 
+function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak didukung'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Gagal memproses gambar'));
+          return;
+        }
+        // Center-crop square
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  return parts
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
 export default function SettingsPage() {
   const router = useRouter();
-  const { theme, toggleTheme, toast } = useAppContext();
+  const { theme, toggleTheme, toast, triggerRefresh } = useAppContext();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [defaultCurrency, setDefaultCurrency] = useState('IDR');
   const [notifyBudgetAlerts, setNotifyBudgetAlerts] = useState(true);
   const [notifyBillReminders, setNotifyBillReminders] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
 
@@ -22,6 +66,8 @@ export default function SettingsPage() {
       .getSettings()
       .then((res) => {
         setFullName(String(res.fullName ?? ''));
+        setEmail(String(res.email ?? ''));
+        setAvatarUrl(typeof res.avatarUrl === 'string' && res.avatarUrl ? res.avatarUrl : null);
         setDefaultCurrency(String(res.defaultCurrency ?? 'IDR'));
         setNotifyBudgetAlerts(Boolean(res.notifyBudgetAlerts ?? true));
         setNotifyBillReminders(Boolean(res.notifyBillReminders ?? true));
@@ -29,18 +75,41 @@ export default function SettingsPage() {
       .catch(() => undefined);
   }, []);
 
+  async function handleAvatarSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast('Pilih file gambar (JPG, PNG, atau WebP)', 'error');
+      return;
+    }
+    try {
+      const dataUrl = await resizeImageToDataUrl(file, 256);
+      setAvatarUrl(dataUrl);
+      toast('Foto siap disimpan — klik Simpan Perubahan', 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal memproses foto', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    setSaving(true);
     try {
       await apiClient.updateSettings({
         fullName,
+        avatarUrl,
         defaultCurrency,
         notifyBudgetAlerts,
         notifyBillReminders,
       });
-      toast('Pengaturan berhasil disimpan', 'success');
+      triggerRefresh();
+      toast('Profil & pengaturan berhasil disimpan', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan', 'error');
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -80,27 +149,96 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <h1 className="p3-title text-2xl sm:text-3xl">Pengaturan & Privasi (UU PDP)</h1>
+      <h1 className="ios-title text-2xl sm:text-3xl">Pengaturan & Profil</h1>
 
       <Card>
-        <h2 className="p3-title text-base">Profil & Preferensi</h2>
-        <form onSubmit={handleSave} className="mt-4 space-y-4">
+        <h2 className="ios-title text-base">Profil & Preferensi</h2>
+        <form onSubmit={handleSave} className="mt-4 space-y-5">
+          {/* Profile Photo Picker */}
+          <div className="flex flex-wrap items-center gap-4 pb-2 border-b border-[var(--hairline)]">
+            <div className="relative">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={fullName || 'Foto Profil'}
+                  className="h-20 w-20 rounded-full object-cover ring-2 ring-white/85 dark:ring-white/25 shadow-md"
+                />
+              ) : (
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-xl font-bold text-white shadow-ios-glow ring-2 ring-white/80 dark:ring-white/25">
+                  {getInitials(fullName || 'U')}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Ubah foto profil"
+                className="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0B0D14] dark:bg-white text-white dark:text-[#0B0D14] shadow-md hover:scale-105 transition-transform"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                {fullName || 'Foto Profil Anda'}
+              </p>
+              {email && <p className="text-xs text-[var(--text-secondary)]">{email}</p>}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Pilih Foto
+                </Button>
+                {avatarUrl && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setAvatarUrl(null)}
+                    className="text-expense hover:text-expense"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Hapus Foto
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarSelect}
+              />
+            </div>
+          </div>
+
           <div>
-            <label className="block text-xs text-[var(--text-secondary)]">Nama Lengkap</label>
+            <label className="block text-xs font-medium text-[var(--text-secondary)]">
+              Nama Lengkap (ditampilkan di pojok kiri atas sidebar)
+            </label>
             <input
               type="text"
+              required
+              minLength={2}
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1.5 w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[var(--text-secondary)]">Mata Uang Default</label>
+              <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                Mata Uang Default
+              </label>
               <select
                 value={defaultCurrency}
                 onChange={(e) => setDefaultCurrency(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                className="mt-1.5 w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
               >
                 {SUPPORTED_CURRENCIES.map((cur) => (
                   <option key={cur} value={cur}>
@@ -110,12 +248,20 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs text-[var(--text-secondary)]">Tema Tampilan</label>
-              <Button type="button" variant="secondary" onClick={toggleTheme} className="mt-1 w-full">
+              <label className="block text-xs font-medium text-[var(--text-secondary)]">
+                Tema Tampilan
+              </label>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={toggleTheme}
+                className="mt-1.5 w-full"
+              >
                 Tema: {theme === 'dark' ? 'Dark Glass (Gelap)' : 'Pearl Glass (Terang)'}
               </Button>
             </div>
           </div>
+
           <div className="space-y-2 text-sm">
             <label className="flex items-center gap-2">
               <input
@@ -134,12 +280,15 @@ export default function SettingsPage() {
               Pengingat tagihan jatuh tempo
             </label>
           </div>
-          <Button type="submit">Simpan Perubahan</Button>
+
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+          </Button>
         </form>
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="p3-title text-base">Keamanan & Hak Data (UU PDP)</h2>
+        <h2 className="ios-title text-base">Keamanan & Hak Data (UU PDP)</h2>
         <div className="flex flex-wrap gap-3">
           <Button variant="secondary" onClick={handleExportUuPdp}>
             Ekspor Semua Data (JSON)
@@ -161,14 +310,14 @@ export default function SettingsPage() {
             placeholder='Ketik "HAPUS AKUN" untuk konfirmasi'
             value={deleteConfirm}
             onChange={(e) => setDeleteConfirm(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
           />
           <input
             type="password"
             placeholder="Masukkan password akun Anda"
             value={deletePassword}
             onChange={(e) => setDeletePassword(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm"
           />
           <Button type="submit" variant="danger">
             Hapus Akun Permanen
