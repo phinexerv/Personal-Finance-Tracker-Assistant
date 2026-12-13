@@ -468,3 +468,143 @@ body {
 .dark ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.2);
 }
+
+/* =========================================================
+ * iOS 26 Mobile Bottom Tab Bar — Liquid Glass Hold & Drag Lens
+ * ========================================================= */
+.ios-liquid-dock {
+  position: relative;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(246, 248, 255, 0.52) 100%
+  );
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow:
+    0 16px 40px -10px rgba(15, 23, 42, 0.18),
+    0 2px 10px -2px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(15, 23, 42, 0.04);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.dark .ios-liquid-dock {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 40, 56, 0.58) 0%,
+    rgba(20, 23, 34, 0.52) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 18px 44px -10px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0.5px rgba(255, 255, 255, 0.08);
+}
+
+.ios-liquid-dock-active {
+  transform: scale(1.022);
+}
+
+/* Resting active pill when finger is not holding */
+.ios-liquid-resting-pill {
+  background: rgba(37, 40, 208, 0.11);
+  border: 1px solid rgba(37, 40, 208, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.dark .ios-liquid-resting-pill {
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Bloomed 3D Convex Liquid Glass Droplet during Hold & Drag */
+.ios-liquid-lens {
+  background: radial-gradient(
+    125% 110% at 50% 16%,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(240, 247, 255, 0.54) 44%,
+    rgba(206, 224, 255, 0.36) 76%,
+    rgba(255, 255, 255, 0.84) 100%
+  );
+  -webkit-backdrop-filter: blur(11px) saturate(235%) brightness(1.12);
+  backdrop-filter: url(#ios-liquid-refract) blur(9px) saturate(235%) brightness(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 14px 32px -6px rgba(24, 30, 75, 0.26),
+    0 0 20px rgba(56, 189, 248, 0.22),
+    inset 0 2.5px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -2.5px 4px rgba(96, 165, 250, 0.42),
+    inset 2px 0 3px rgba(56, 189, 248, 0.34),
+    inset -2px 0 3px rgba(167, 139, 250, 0.34);
+}
+
+.dark .ios-liquid-lens {
+  background: radial-gradient(
+    125% 110% at 50% 16%,
+    rgba(255, 255, 255, 0.44) 0%,
+    rgba(226, 240, 255, 0.2) 45%,
+    rgba(148, 197, 255, 0.14) 76%,
+    rgba(255, 255, 255, 0.32) 100%
+  );
+  -webkit-backdrop-filter: blur(12px) saturate(240%) brightness(1.26);
+  backdrop-filter: url(#ios-liquid-refract) blur(10px) saturate(240%) brightness(1.24);
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 14px 34px -4px rgba(0, 0, 0, 0.62),
+    0 0 22px rgba(56, 189, 248, 0.25),
+    inset 0 2px 3px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 4px rgba(125, 211, 252, 0.45),
+    inset 1.5px 0 2.5px rgba(56, 189, 248, 0.42),
+    inset -1.5px 0 2.5px rgba(192, 132, 252, 0.38);
+}
+
+/* Specular dome highlight overlay above icons (no blur so icons stay razor-sharp) */
+.ios-liquid-lens-sheen {
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 2px 2.5px rgba(255, 255, 255, 0.92),
+    inset 0 -2px 3px rgba(56, 189, 248, 0.32),
+    inset 1.5px 0 2px rgba(56, 189, 248, 0.28),
+    inset -1.5px 0 2px rgba(167, 139, 250, 0.28);
+}
+
+.dark .ios-liquid-lens-sheen {
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  box-shadow:
+    inset 0 2px 2.5px rgba(255, 255, 255, 0.78),
+    inset 0 -2px 3.5px rgba(56, 189, 248, 0.38),
+    inset 1.5px 0 2.5px rgba(56, 189, 248, 0.36),
+    inset -1.5px 0 2.5px rgba(192, 132, 252, 0.32);
+}
+
+.ios-liquid-lens-sheen::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 15%;
+  right: 15%;
+  height: 34%;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+.dark .ios-liquid-lens-sheen::before {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+

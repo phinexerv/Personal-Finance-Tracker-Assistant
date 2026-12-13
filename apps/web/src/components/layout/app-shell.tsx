@@ -20,6 +20,7 @@ import {
 import { apiClient, hasStoredSession } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
+import { MobileLiquidDock, type DockNavItem } from '@/components/layout/mobile-liquid-dock';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Beranda', icon: Home },
@@ -33,12 +34,12 @@ const NAV_ITEMS = [
   { href: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
-const MOBILE_DOCK_ITEMS = [
-  NAV_ITEMS[0], // Beranda
-  NAV_ITEMS[6], // Analitik
-  NAV_ITEMS[4], // Target
-  NAV_ITEMS[2], // Dompet
-  NAV_ITEMS[7], // Asisten AI
+const MOBILE_DOCK_ITEMS: DockNavItem[] = [
+  { href: '/dashboard', label: 'Beranda', icon: Home },
+  { href: '/reports', label: 'Analitik', icon: BarChart3 },
+  { href: '/goals', label: 'Target', icon: Target },
+  { href: '/wallets', label: 'Dompet', icon: Wallet },
+  { href: '/assistant', label: 'Asisten', icon: Bot },
 ];
 
 interface UserProfileSummary {
@@ -213,41 +214,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-6xl p-4 sm:p-6">{children}</div>
       </main>
 
-      {/* Mobile Reference-Style Floating Glass Pill Dock + Separate Obsidian Black Circle FAB */}
-      <div className="fixed bottom-4 inset-x-4 z-40 flex items-center justify-between gap-3 md:hidden pointer-events-none">
-        <nav
-          aria-label="Navigasi Bawah"
-          className="pointer-events-auto ios-glass-strong flex flex-1 items-center justify-around rounded-full px-2 py-2"
-        >
-          {MOBILE_DOCK_ITEMS.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-label={item.label}
-                className={`flex h-10 w-10 items-center justify-center rounded-full transition-all ${
-                  active
-                    ? 'bg-primary/15 text-primary dark:bg-primary/35 dark:text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.65)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <Icon className="h-[19px] w-[19px]" />
-              </Link>
-            );
-          })}
-        </nav>
-
-        <button
-          type="button"
-          onClick={() => setQuickAddOpen(true)}
-          aria-label="Tambah Transaksi Cepat"
-          className="pointer-events-auto flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#0B0D14] dark:bg-gradient-to-br dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-ios-obsidian border border-white/20 hover:scale-105 active:scale-95 transition-transform"
-        >
-          <Plus className="h-6 w-6 stroke-[2.4]" />
-        </button>
-      </div>
+      {/* Mobile iOS 26 Interactive Hold & Drag Liquid Glass Bottom Dock */}
+      <MobileLiquidDock
+        items={MOBILE_DOCK_ITEMS}
+        onQuickAdd={() => setQuickAddOpen(true)}
+      />
 
       <QuickAddTransactionModal open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
     </div>
