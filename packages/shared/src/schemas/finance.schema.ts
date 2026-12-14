@@ -35,6 +35,7 @@ export const createAccountSchema = z.object({
 });
 
 export const updateAccountSchema = createAccountSchema.partial().extend({
+  currentBalance: nonNegativeMoneyStringSchema.optional(),
   isArchived: z.boolean().optional(),
 });
 

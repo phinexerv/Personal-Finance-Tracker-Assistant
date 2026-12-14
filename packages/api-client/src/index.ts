@@ -11,6 +11,7 @@ import type {
   LoginInput,
   PaginationMeta,
   RegisterInput,
+  UpdateAccountInput,
   UpdateSettingsInput,
   UpsertBudgetInput,
 } from '@fintrack/shared';
@@ -167,6 +168,13 @@ export class FinTrackApiClient {
   createAccount(input: CreateAccountInput) {
     return this.request<Record<string, unknown>>('/accounts', {
       method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  updateAccount(id: string, input: UpdateAccountInput) {
+    return this.request<Record<string, unknown>>(`/accounts/${id}`, {
+      method: 'PATCH',
       body: JSON.stringify(input),
     }).then((r) => r.data);
   }

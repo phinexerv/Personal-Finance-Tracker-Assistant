@@ -95,10 +95,18 @@ export class AccountsService {
       throw new NotFoundException({ code: 'ACCOUNT_NOT_FOUND', message: 'Dompet tidak ditemukan' });
     }
 
-    // Jika initialBalance berubah, sesuaikan currentBalance berdasarkan selisihnya
+    // Jika currentBalance diubah langsung, sesuaikan initialBalance dengan selisih yang sama agar rekonsiliasi saldo tetap konsisten
     let nextCurrentBalance = existing.currentBalance.toString();
     let nextInitialBalance = existing.initialBalance.toString();
-    if (input.initialBalance !== undefined) {
+    if (input.currentBalance !== undefined) {
+      const oldCurrent = new Decimal(existing.currentBalance.toString());
+      const newCurrent = new Decimal(input.currentBalance);
+      const diff = newCurrent.minus(oldCurrent);
+      nextCurrentBalance = toFixedMoneyString(newCurrent);
+      nextInitialBalance = toFixedMoneyString(
+        new Decimal(existing.initialBalance.toString()).plus(diff),
+      );
+    } else if (input.initialBalance !== undefined) {
       const oldInitial = new Decimal(existing.initialBalance.toString());
       const newInitial = new Decimal(input.initialBalance);
       const diff = newInitial.minus(oldInitial);

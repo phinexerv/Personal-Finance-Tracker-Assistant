@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Banknote, CreditCard, Landmark, Plus, Smartphone, Trash2 } from 'lucide-react';
+import { Banknote, Check, CreditCard, Landmark, Pencil, Plus, Smartphone, Trash2, X } from 'lucide-react';
 import { formatCurrency, type IndonesianInstitution } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
@@ -62,6 +62,10 @@ export default function WalletsPage() {
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [editingBalanceId, setEditingBalanceId] = useState<string | null>(null);
+  const [editBalanceValue, setEditBalanceValue] = useState('');
+  const [updatingBalanceId, setUpdatingBalanceId] = useState<string | null>(null);
 
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
@@ -173,6 +177,46 @@ export default function WalletsPage() {
     }
   }
 
+  function openEditBalance(wallet: WalletItem) {
+    setConfirmDeleteId(null);
+    if (editingBalanceId === wallet.id) {
+      setEditingBalanceId(null);
+      return;
+    }
+    const num = Number(wallet.currentBalance || 0);
+    setEditBalanceValue(Number.isInteger(num) ? String(num) : String(num));
+    setEditingBalanceId(wallet.id);
+  }
+
+  async function handleSaveBalance(e: React.FormEvent, wallet: WalletItem) {
+    e.preventDefault();
+    const cleaned = editBalanceValue.trim();
+    if (cleaned === '' || Number.isNaN(Number(cleaned)) || Number(cleaned) < 0) {
+      toast('Nominal saldo harus berupa angka 0 atau lebih', 'error');
+      return;
+    }
+    setUpdatingBalanceId(wallet.id);
+    try {
+      const updated = (await apiClient.updateAccount(wallet.id, {
+        currentBalance: cleaned,
+      })) as unknown as WalletItem;
+      setWallets((prev) =>
+        prev.map((item) =>
+          item.id === wallet.id
+            ? { ...item, currentBalance: updated.currentBalance ?? cleaned }
+            : item,
+        ),
+      );
+      setEditingBalanceId(null);
+      toast(`Saldo "${wallet.name}" berhasil diperbarui`, 'success');
+      triggerRefresh();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal mengubah saldo', 'error');
+    } finally {
+      setUpdatingBalanceId(null);
+    }
+  }
+
   async function handleDeleteWallet(wallet: WalletItem) {
     setDeletingId(wallet.id);
     try {
@@ -245,6 +289,14 @@ export default function WalletsPage() {
           {wallets.map((w) => {
             const isConfirming = confirmDeleteId === w.id;
             const isDeleting = deletingId === w.id;
+            const isEditingBalance = editingBalanceId === w.id;
+            const isUpdatingBalance = updatingBalanceId === w.id;
+            const parsedEditNum = Number(editBalanceValue);
+            const editDiff =
+              isEditingBalance && editBalanceValue.trim() !== '' && !Number.isNaN(parsedEditNum)
+                ? parsedEditNum - Number(w.currentBalance || 0)
+                : 0;
+
             return (
               <Card key={w.id} className="ios-wallet-card flex flex-col justify-between">
                 <div
@@ -263,21 +315,37 @@ export default function WalletsPage() {
                       {ACCOUNT_TYPE_LABELS[w.type] ?? w.type}
                     </span>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfirmDeleteId((prev) => (prev === w.id ? null : w.id))
-                      }
-                      aria-label={`Hapus ${w.name}`}
-                      title={`Hapus ${w.name}`}
-                      className={`ios-glass-pill flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
-                        isConfirming
-                          ? 'border-expense/50 text-expense'
-                          : 'text-[var(--text-secondary)] hover:text-expense'
-                      }`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditBalance(w)}
+                        aria-label={`Ubah saldo ${w.name}`}
+                        title={`Ubah saldo ${w.name}`}
+                        className={`ios-glass-pill flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                          isEditingBalance
+                            ? 'border-primary/60 text-primary'
+                            : 'text-[var(--text-secondary)] hover:text-primary'
+                        }`}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingBalanceId(null);
+                          setConfirmDeleteId((prev) => (prev === w.id ? null : w.id));
+                        }}
+                        aria-label={`Hapus ${w.name}`}
+                        title={`Hapus ${w.name}`}
+                        className={`ios-glass-pill flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
+                          isConfirming
+                            ? 'border-expense/50 text-expense'
+                            : 'text-[var(--text-secondary)] hover:text-expense'
+                        }`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
                   <h2 className="relative mt-3 text-lg font-bold tracking-tight">{w.name}</h2>
@@ -287,9 +355,75 @@ export default function WalletsPage() {
                         {w.institutionName}
                       </p>
                     )}
-                  <p className="relative mt-3 text-2xl font-bold tabular-nums tracking-tight">
-                    {formatCurrency(w.currentBalance, w.currency)}
-                  </p>
+
+                  {isEditingBalance ? (
+                    <form
+                      onSubmit={(e) => handleSaveBalance(e, w)}
+                      className="relative mt-3 space-y-2 rounded-2xl border border-primary/30 bg-[var(--input-bg)] p-2.5 backdrop-blur-md"
+                    >
+                      <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+                        Saldo Baru ({w.currency})
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        autoFocus
+                        required
+                        value={editBalanceValue}
+                        onChange={(e) => setEditBalanceValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setEditingBalanceId(null);
+                        }}
+                        className="w-full rounded-xl border border-border px-3 py-1.5 text-base font-bold tabular-nums"
+                      />
+                      {editBalanceValue.trim() !== '' && !Number.isNaN(parsedEditNum) && parsedEditNum >= 0 && (
+                        <div className="flex items-center justify-between text-[11px] tabular-nums">
+                          <span className="font-semibold text-[var(--text-primary)]">
+                            {formatCurrency(parsedEditNum, w.currency)}
+                          </span>
+                          {editDiff !== 0 && (
+                            <span
+                              className={`font-bold ${editDiff > 0 ? 'text-income' : 'text-expense'}`}
+                            >
+                              {editDiff > 0 ? '+' : ''}
+                              {formatCurrency(editDiff, w.currency)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="flex items-center justify-end gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          disabled={isUpdatingBalance}
+                          onClick={() => setEditingBalanceId(null)}
+                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--text-secondary)] hover:bg-surface-muted"
+                        >
+                          <X className="h-3 w-3" /> Batal
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isUpdatingBalance}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#0B0D14] dark:bg-primary px-3 py-1 text-xs font-semibold text-white shadow-sm hover:opacity-90 disabled:opacity-50"
+                        >
+                          <Check className="h-3 w-3" />
+                          {isUpdatingBalance ? 'Menyimpan...' : 'Simpan'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openEditBalance(w)}
+                      title="Klik untuk mengubah saldo"
+                      className="group relative mt-3 flex items-center gap-2 text-left"
+                    >
+                      <span className="text-2xl font-bold tabular-nums tracking-tight group-hover:text-primary transition-colors">
+                        {formatCurrency(w.currentBalance, w.currency)}
+                      </span>
+                      <Pencil className="h-3.5 w-3.5 text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </button>
+                  )}
                 </div>
 
                 {isConfirming && (
