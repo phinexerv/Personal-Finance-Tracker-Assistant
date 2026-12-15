@@ -77,7 +77,8 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
     const inner = rect.width - PAD_X * 2;
     const slotW = inner / items.length;
     physicsRef.current.slotWidth = slotW;
-    physicsRef.current.lensWidth = Math.max(62, Math.min(88, slotW * 1.2));
+    // Elongated horizontal pill matching the capsule proportions of the menu bar (~1.7-1.9x width vs height)
+    physicsRef.current.lensWidth = Math.max(82, Math.min(112, slotW * 1.52));
     return rect;
   }, [items.length]);
 
@@ -88,9 +89,10 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
     if (!lens) return;
 
     const speed = Math.min(1.25, Math.abs(p.velocityX) / 13);
-    const stretchX = 1 + p.bloom * (0.1 + speed * 0.22);
-    const stretchY = 1 + p.bloom * (0.16 - speed * 0.08);
-    const baseW = p.bloom > 0.02 ? p.lensWidth : Math.max(52, p.slotWidth * 0.92);
+    const stretchX = 1 + p.bloom * (0.06 + speed * 0.14);
+    const stretchY = 1 + p.bloom * (0.04 - speed * 0.04);
+    const restingW = Math.max(54, p.slotWidth * 0.94);
+    const baseW = restingW + (p.lensWidth - restingW) * Math.min(1, p.bloom);
     const leftPx = p.currentX - baseW / 2;
     const transformStr = `translate3d(${leftPx.toFixed(2)}px, 0, 0) scale(${stretchX.toFixed(
       3,
@@ -222,14 +224,18 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
       const p = physicsRef.current;
 
       const rawX = clientX - rect.left;
-      const minCenter = getSlotCenter(0, rect.width);
-      const maxCenter = getSlotCenter(items.length - 1, rect.width);
+      const halfLens = p.lensWidth / 2;
+      const minCenter = Math.max(getSlotCenter(0, rect.width), PAD_X + halfLens - 4);
+      const maxCenter = Math.min(
+        getSlotCenter(items.length - 1, rect.width),
+        rect.width - PAD_X - halfLens + 4,
+      );
 
       let clampedX = rawX;
       if (rawX < minCenter) {
-        clampedX = minCenter - (minCenter - rawX) * 0.22;
+        clampedX = minCenter - (minCenter - rawX) * 0.16;
       } else if (rawX > maxCenter) {
-        clampedX = maxCenter + (rawX - maxCenter) * 0.22;
+        clampedX = maxCenter + (rawX - maxCenter) * 0.16;
       }
 
       p.targetX = clampedX;
@@ -344,8 +350,8 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
             aria-hidden="true"
             className={`pointer-events-none absolute left-0 rounded-full transition-[top,bottom,background,box-shadow,border-color] duration-200 ${
               isHolding
-                ? 'ios-liquid-lens -top-[5px] -bottom-[5px] z-[5]'
-                : 'ios-liquid-resting-pill top-[5px] bottom-[5px] z-0'
+                ? 'ios-liquid-lens top-[2px] bottom-[2px] z-[5]'
+                : 'ios-liquid-resting-pill top-[4px] bottom-[4px] z-0'
             }`}
             style={{ width: '64px', willChange: 'transform, width' }}
           />
@@ -406,7 +412,7 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
           <div
             ref={sheenRef}
             aria-hidden="true"
-            className="pointer-events-none absolute left-0 -top-[5px] -bottom-[5px] z-20 rounded-full ios-liquid-lens-sheen"
+            className="pointer-events-none absolute left-0 top-[2px] bottom-[2px] z-20 rounded-full ios-liquid-lens-sheen"
             style={{ width: '64px', opacity: 0, willChange: 'transform, width, opacity' }}
           />
         </nav>
