@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   description:
     'Catat pemasukan dan pengeluaran, kelola rekening bank & e-wallet, atur anggaran, dan pantau target tabungan Anda.',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/icon-192.png',
+    apple: '/icon-192.png',
+  },
 };
 
 export const viewport: Viewport = {

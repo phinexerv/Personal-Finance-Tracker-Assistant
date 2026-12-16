@@ -20,6 +20,7 @@ import {
 import { apiClient, hasStoredSession } from '@/lib/api';
 import { extractUserProfile } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
 import { MobileLiquidDock, type DockNavItem } from '@/components/layout/mobile-liquid-dock';
 
@@ -58,6 +59,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { theme, toggleTheme, refreshTick, profile, updateProfile } = useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [introPhase, setIntroPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('fintrack_post_login_intro') === '1') {
+        window.sessionStorage.removeItem('fintrack_post_login_intro');
+        setIntroPhase('visible');
+        const fadeTimer = window.setTimeout(() => setIntroPhase('fading'), 440);
+        const doneTimer = window.setTimeout(() => setIntroPhase('hidden'), 820);
+        return () => {
+          window.clearTimeout(fadeTimer);
+          window.clearTimeout(doneTimer);
+        };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return undefined;
+  }, []);
 
   useEffect(() => {
     if (!hasStoredSession()) {
@@ -80,12 +100,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const displayName = profile?.fullName || 'Memuat Profil...';
   const displaySub = profile?.email || 'Edit profil';
-  const initials = getInitials(profile?.fullName || 'FT');
+  const initials = getInitials(profile?.fullName || '');
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-transparent">
+      {/* Subtle Post-Login Frosted Reveal Curtain */}
+      {introPhase !== 'hidden' && (
+        <div
+          aria-hidden="true"
+          className={`ui-post-login-curtain fixed inset-0 z-[60] flex flex-col items-center justify-center ${
+            introPhase === 'fading' ? 'opacity-0 scale-[1.015] pointer-events-none' : 'opacity-100 scale-100'
+          }`}
+        >
+          <div className="flex flex-col items-center gap-3.5">
+            <BrandLogo size="xl" framed={false} className="ui-logo-breathe" />
+            <div className="h-[2px] w-28 overflow-hidden rounded-full bg-[var(--hairline)]">
+              <div className="ui-hairline-bar h-full w-12 rounded-full bg-gradient-to-r from-sky-400 via-[#2528D0] to-violet-500" />
+            </div>
+            <p className="text-xs font-medium tracking-wide text-[var(--text-secondary)]">
+              Menyiapkan FinTrack...
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Desktop Floating Pearl Glass Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-4 md:left-4 ios-glass-strong rounded-[28px] p-4 z-30">
+      <aside className="ui-shell-sidebar hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-4 md:left-4 ios-glass-strong rounded-[28px] p-4 z-30">
         {/* User Profile Header (Name + Profile Photo) */}
         <div className="flex items-center justify-between gap-2 px-1 py-1">
           <Link
@@ -162,12 +202,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="h-2 w-2 rounded-full bg-income" />
             Sinkron Aktif
           </span>
-          <span className="opacity-75">FinTrack</span>
+          <span className="inline-flex items-center gap-1.5 opacity-85">
+            <BrandLogo size="xs" framed={false} />
+            <span>FinTrack</span>
+          </span>
         </div>
       </aside>
 
       {/* Mobile Floating Top Bar with User Photo & Name */}
-      <header className="sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between gap-2 ios-glass-strong rounded-full px-3.5 py-2 md:hidden">
+      <header className="ui-shell-header sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between gap-2 ios-glass-strong rounded-full px-3.5 py-2 md:hidden">
         <Link href="/settings" className="flex min-w-0 items-center gap-2.5">
           {profile?.avatarUrl ? (
             <img
@@ -207,7 +250,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 md:pl-[17.5rem] pb-28 md:pb-10">
-        <div className="mx-auto max-w-6xl p-4 sm:p-6">{children}</div>
+        <div key={pathname} className="ui-page-enter mx-auto max-w-6xl p-4 sm:p-6">
+          {children}
+        </div>
       </main>
 
       {/* Mobile iOS 26 Interactive Hold & Drag Liquid Glass Bottom Dock */}

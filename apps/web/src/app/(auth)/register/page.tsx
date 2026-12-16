@@ -10,6 +10,7 @@ import {
   fetchDashboardDeduplicated,
 } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function RegisterPage() {
@@ -29,6 +30,11 @@ export default function RegisterPage() {
       const parsed = extractUserProfile(res.user);
       if (parsed) updateProfile(parsed);
       void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
+      try {
+        window.sessionStorage.setItem('fintrack_post_login_intro', '1');
+      } catch {
+        // ignore storage errors
+      }
       toast('Akun berhasil dibuat! Kategori bawaan telah disiapkan.', 'success');
       router.replace('/dashboard');
     } catch (err) {
@@ -40,8 +46,11 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
-      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
+      <Card className="ios-glass-strong ui-fade-up w-full max-w-md relative overflow-hidden">
         <div className="pt-1 text-center">
+          <div className="mb-3.5 flex justify-center">
+            <BrandLogo size="lg" />
+          </div>
           <p className="text-xs font-semibold text-primary">Buat Akun Baru</p>
           <h1 className="ios-title text-2xl mt-1">Daftar FinTrack</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">

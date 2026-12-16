@@ -91,7 +91,7 @@ export default function TransactionsPage() {
           description="Gunakan tombol + Transaksi Baru untuk mulai mencatat pemasukan dan pengeluaran Anda."
         />
       ) : (
-        <Card className="p-0 overflow-x-auto">
+        <Card className="ui-fade-up p-0 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-surface-muted/60 text-xs font-bold uppercase tracking-wider text-primary">
               <tr>

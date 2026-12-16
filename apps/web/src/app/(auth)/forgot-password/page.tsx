@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function ForgotPasswordPage() {
@@ -28,8 +29,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-transparent p-4">
-      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
-        <div className="pt-1">
+      <Card className="ios-glass-strong ui-fade-up w-full max-w-md relative overflow-hidden">
+        <div className="pt-1 text-center">
+          <div className="mb-3 flex justify-center">
+            <BrandLogo size="md" />
+          </div>
           <h1 className="ios-title text-xl">Lupa Password</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Masukkan email akun Anda untuk menerima tautan reset password.

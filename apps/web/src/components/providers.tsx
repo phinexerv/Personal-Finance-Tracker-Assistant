@@ -91,7 +91,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="pointer-events-auto ios-glass-strong flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium text-[var(--text-primary)] transition-all"
+            className="pointer-events-auto ios-glass-strong ui-fade-up flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-medium text-[var(--text-primary)] transition-all"
           >
             <span
               className={`h-2.5 w-2.5 shrink-0 rounded-full ${

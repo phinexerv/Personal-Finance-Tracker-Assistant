@@ -608,3 +608,214 @@ body {
   );
 }
 
+/* =========================================================
+ * Refined Post-Login & Page Transition Animations
+ * Minimal, iOS-inspired deceleration (no bounce / overshoot)
+ * ========================================================= */
+@keyframes ui-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-shell-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-shell-header-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-shell-dock-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-logo-breathe {
+  0%,
+  100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes ui-hairline-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(240%);
+  }
+}
+
+@keyframes ui-shimmer-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.ui-fade-up {
+  animation: ui-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ui-shell-sidebar {
+  animation: ui-shell-sidebar-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ui-shell-header {
+  animation: ui-shell-header-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ui-shell-dock {
+  animation: ui-shell-dock-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) 70ms backwards;
+}
+
+/* Route & post-login content reveal with subtle staggered rhythm */
+.ui-page-enter {
+  animation: ui-fade-in 0.24s ease-out backwards;
+}
+
+.ui-page-enter > * > *,
+.ui-content-reveal > *,
+.ui-stagger-children > * {
+  animation: ui-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ui-page-enter > * > *:nth-child(1),
+.ui-content-reveal > *:nth-child(1),
+.ui-stagger-children > *:nth-child(1) {
+  animation-delay: 20ms;
+}
+
+.ui-page-enter > * > *:nth-child(2),
+.ui-content-reveal > *:nth-child(2),
+.ui-stagger-children > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.ui-page-enter > * > *:nth-child(3),
+.ui-content-reveal > *:nth-child(3),
+.ui-stagger-children > *:nth-child(3) {
+  animation-delay: 120ms;
+}
+
+.ui-page-enter > * > *:nth-child(4),
+.ui-content-reveal > *:nth-child(4),
+.ui-stagger-children > *:nth-child(4) {
+  animation-delay: 165ms;
+}
+
+.ui-page-enter > * > *:nth-child(n + 5),
+.ui-content-reveal > *:nth-child(n + 5),
+.ui-stagger-children > *:nth-child(n + 5) {
+  animation-delay: 205ms;
+}
+
+/* Refined glassy shimmer skeleton (calm alternative to harsh pulse) */
+.ui-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.ui-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.42) 50%,
+    transparent 76%
+  );
+  animation: ui-shimmer-sweep 1.75s ease-in-out infinite;
+}
+
+.dark .ui-skeleton::after {
+  background: linear-gradient(
+    105deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 76%
+  );
+}
+
+/* Post-login frosted welcome curtain */
+.ui-post-login-curtain {
+  background: rgba(241, 243, 249, 0.84);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .ui-post-login-curtain {
+  background: rgba(7, 9, 18, 0.84);
+}
+
+.ui-logo-breathe {
+  animation: ui-logo-breathe 1.6s ease-in-out infinite;
+}
+
+.ui-hairline-bar {
+  animation: ui-hairline-progress 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-fade-up,
+  .ui-shell-sidebar,
+  .ui-shell-header,
+  .ui-shell-dock,
+  .ui-page-enter,
+  .ui-page-enter > * > *,
+  .ui-content-reveal > *,
+  .ui-stagger-children > *,
+  .ui-logo-breathe,
+  .ui-hairline-bar,
+  .ui-skeleton::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

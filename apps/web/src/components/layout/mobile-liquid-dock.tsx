@@ -330,7 +330,7 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
         </defs>
       </svg>
 
-      <div className="fixed bottom-3.5 inset-x-3.5 z-40 flex items-center justify-between gap-2.5 md:hidden pointer-events-none">
+      <div className="ui-shell-dock fixed bottom-3.5 inset-x-3.5 z-40 flex items-center justify-between gap-2.5 md:hidden pointer-events-none">
         {/* iOS 26 Liquid Glass Tab Capsule */}
         <nav
           ref={navRef}

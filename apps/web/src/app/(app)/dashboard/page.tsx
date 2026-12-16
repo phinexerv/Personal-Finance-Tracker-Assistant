@@ -325,11 +325,11 @@ export default function DashboardPage() {
         .slice(0, 2)
         .join('')
         .toUpperCase()
-    : 'FT';
+    : 'U';
 
   if (loading) {
     return (
-      <div className="space-y-5">
+      <div key="dashboard-loading" className="space-y-5">
         <Skeleton className="h-16" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           <div className="lg:col-span-7 space-y-5">
@@ -361,7 +361,7 @@ export default function DashboardPage() {
     selectedMonths === 1 ? 'bulan berjalan' : `${selectedMonths} bulan terakhir`;
 
   return (
-    <div className="space-y-5">
+    <div key="dashboard-content" className="ui-content-reveal space-y-5">
       {/* Greeting Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
@@ -399,7 +399,7 @@ export default function DashboardPage() {
       {/* Main Bento Layout */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         {/* Left Primary Column: Hero Balance + Chart + Income/Outcome + Recent Transactions */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="ui-stagger-children lg:col-span-7 space-y-5">
           <Card className="relative z-20 space-y-5">
             {/* Total Balance Header + 1..12 Month Selector */}
             <div className="flex items-start justify-between gap-3">
@@ -691,7 +691,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Right Analytics Column */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="ui-stagger-children lg:col-span-5 space-y-5">
           <FinancialScoreCard
             score={financialScore}
             deltaPercent={data.cashflow.savingsRate}

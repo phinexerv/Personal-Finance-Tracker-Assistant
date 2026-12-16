@@ -11,6 +11,7 @@ import {
   fetchDashboardDeduplicated,
 } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function LoginPage() {
@@ -30,6 +31,11 @@ export default function LoginPage() {
       if (parsed) updateProfile(parsed);
       // Warm dashboard data immediately during route transition
       void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
+      try {
+        window.sessionStorage.setItem('fintrack_post_login_intro', '1');
+      } catch {
+        // ignore storage errors
+      }
       toast('Selamat datang kembali di FinTrack!', 'success');
       router.replace('/dashboard');
     } catch (err) {
@@ -50,10 +56,10 @@ export default function LoginPage() {
         {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-primary" />}
       </button>
 
-      <Card className="ios-glass-strong w-full max-w-md relative overflow-hidden">
+      <Card className="ios-glass-strong ui-fade-up w-full max-w-md relative overflow-hidden">
         <div className="mb-6 pt-1 text-center">
-          <div className="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-[18px] bg-gradient-to-br from-[#0A0F4D] via-[#2528D0] to-[#7C3AED] text-white text-xl font-bold shadow-ios-glow border border-white/35">
-            <span>FT</span>
+          <div className="mb-3.5 flex justify-center">
+            <BrandLogo size="lg" />
           </div>
           <p className="text-xs font-semibold text-primary">
             Personal Finance Assistant

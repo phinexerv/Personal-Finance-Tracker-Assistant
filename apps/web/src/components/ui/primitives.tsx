@@ -62,7 +62,7 @@ export function Button({
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div
-      className={cn('ios-glass animate-pulse rounded-[28px] bg-surface-muted/50', className)}
+      className={cn('ios-glass ui-skeleton rounded-[28px] bg-surface-muted/45', className)}
     />
   );
 }
@@ -77,7 +77,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="ios-glass ios-glass-card flex flex-col items-center justify-center rounded-[28px] py-12 px-6 text-center">
+    <div className="ios-glass ios-glass-card ui-fade-up flex flex-col items-center justify-center rounded-[28px] py-12 px-6 text-center">
       <p className="ios-title text-lg text-[var(--text-primary)]">{title}</p>
       <p className="mt-1.5 max-w-sm text-sm text-[var(--text-secondary)]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
