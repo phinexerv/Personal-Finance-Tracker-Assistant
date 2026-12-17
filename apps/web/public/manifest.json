@@ -1,9 +1,12 @@
 {
+  "id": "/",
   "name": "Finance Fleur",
   "short_name": "Finance Fleur",
   "description": "Personal Finance Tracker untuk mengelola rekening bank, e-wallet, langganan, anggaran, dan target tabungan.",
   "start_url": "/dashboard",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#070912",
   "theme_color": "#2528D0",
   "lang": "id-ID",
@@ -11,12 +14,14 @@
     {
       "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "/logo.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

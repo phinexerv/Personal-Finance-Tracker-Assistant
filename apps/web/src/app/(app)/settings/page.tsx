@@ -2,7 +2,18 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Eye, EyeOff, Fingerprint, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  Camera,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  Fingerprint,
+  Share,
+  ShieldCheck,
+  Smartphone,
+  Trash2,
+} from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import {
@@ -11,6 +22,7 @@ import {
   setStoredBiometricHint,
 } from '@/lib/webauthn';
 import { useAppContext } from '@/components/providers';
+import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button, Card } from '@/components/ui/primitives';
 
 function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
@@ -59,10 +71,16 @@ export default function SettingsPage() {
     toggleTheme,
     hideBalances,
     toggleHideBalances,
+    canInstallApp,
+    isAppInstalled,
+    isIosDevice,
+    promptInstallApp,
     toast,
     triggerRefresh,
     updateProfile,
   } = useAppContext();
+  const [showManualInstallGuide, setShowManualInstallGuide] = useState(false);
+  const [installingApp, setInstallingApp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -184,6 +202,30 @@ export default function SettingsPage() {
       toast(err instanceof Error ? err.message : 'Gagal menyimpan pengaturan', 'error');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleInstallApp() {
+    if (isAppInstalled) {
+      toast('Finance Fleur sudah terpasang sebagai aplikasi di perangkat ini.', 'info');
+      return;
+    }
+    if (!canInstallApp) {
+      setShowManualInstallGuide((v) => !v);
+      return;
+    }
+    setInstallingApp(true);
+    try {
+      const outcome = await promptInstallApp();
+      if (outcome === 'accepted') {
+        toast('Finance Fleur berhasil dipasang di perangkat Anda!', 'success');
+      } else if (outcome === 'dismissed') {
+        toast('Instalasi aplikasi dibatalkan.', 'info');
+      } else {
+        setShowManualInstallGuide(true);
+      }
+    } finally {
+      setInstallingApp(false);
     }
   }
 
@@ -451,6 +493,98 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
+      </Card>
+
+      {/* Install App (PWA) Card */}
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <BrandLogo size="sm" />
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="ios-title text-base">Install Aplikasi Finance Fleur</h2>
+                {isAppInstalled && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-income/15 px-2.5 py-0.5 text-[11px] font-bold text-income">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Terpasang
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {isAppInstalled
+                  ? 'Finance Fleur sudah berjalan dalam mode aplikasi layar penuh di perangkat ini.'
+                  : 'Pasang di layar utama HP atau desktop agar terbuka cepat layaknya aplikasi native tanpa address bar.'}
+              </p>
+            </div>
+          </div>
+
+          {!isAppInstalled && (
+            <Button
+              type="button"
+              variant="indigo"
+              size="sm"
+              disabled={installingApp}
+              onClick={() => void handleInstallApp()}
+            >
+              <Download className="h-3.5 w-3.5" />
+              {installingApp
+                ? 'Memasang...'
+                : canInstallApp
+                  ? 'Install Aplikasi'
+                  : 'Cara Install Aplikasi'}
+            </Button>
+          )}
+        </div>
+
+        {!isAppInstalled && (showManualInstallGuide || isIosDevice) && (
+          <div className="rounded-2xl border border-[var(--hairline)] bg-surface-muted/45 p-3.5 text-xs text-[var(--text-secondary)] space-y-2">
+            {isIosDevice ? (
+              <>
+                <p className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 text-primary" />
+                  Cara Install di iPhone / iPad (Safari):
+                </p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Ketuk ikon <strong className="text-[var(--text-primary)]">Bagikan (Share)</strong>{' '}
+                    <Share className="inline h-3 w-3 text-primary" /> di bagian bawah Safari.
+                  </li>
+                  <li>
+                    Gulir lalu pilih{' '}
+                    <strong className="text-[var(--text-primary)]">
+                      &ldquo;Tambahkan ke Layar Utama&rdquo;
+                    </strong>{' '}
+                    (<em>Add to Home Screen</em>).
+                  </li>
+                  <li>
+                    Ketuk <strong className="text-[var(--text-primary)]">Tambah</strong> — ikon
+                    Finance Fleur langsung muncul di Home Screen Anda.
+                  </li>
+                </ol>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 text-primary" />
+                  Cara Install di Chrome / Edge / Brave (HP &amp; Desktop):
+                </p>
+                <ol className="list-decimal pl-4 space-y-1">
+                  <li>
+                    Di <strong className="text-[var(--text-primary)]">Desktop</strong>: klik ikon{' '}
+                    <strong className="text-[var(--text-primary)]">Install (komputer/+)</strong> di
+                    ujung kanan address bar browser.
+                  </li>
+                  <li>
+                    Di <strong className="text-[var(--text-primary)]">Android</strong>: ketuk menu{' '}
+                    <strong className="text-[var(--text-primary)]">⋮</strong> di pojok kanan atas
+                    → pilih <strong className="text-[var(--text-primary)]">Install app</strong> /{' '}
+                    <em>Tambahkan ke layar utama</em>.
+                  </li>
+                </ol>
+              </>
+            )}
+          </div>
+        )}
       </Card>
 
       <Card className="space-y-3">

@@ -15,12 +15,21 @@ interface ToastItem {
   variant: 'success' | 'error' | 'info';
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 interface AppContextValue {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
   hideBalances: boolean;
   toggleHideBalances: () => void;
   displayMoney: (amount: string | number, currency?: string) => string;
+  canInstallApp: boolean;
+  isAppInstalled: boolean;
+  isIosDevice: boolean;
+  promptInstallApp: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
   toast: (title: string, variant?: ToastItem['variant']) => void;
   refreshTick: number;
   triggerRefresh: () => void;
@@ -33,6 +42,10 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [hideBalances, setHideBalances] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [isIosDevice, setIsIosDevice] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
   const [profile, setProfileState] = useState<CachedUserProfile | null>(null);
@@ -55,7 +68,52 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     if (cached) {
       setProfileState(cached);
     }
+
+    // Detect standalone PWA install state & iOS device
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
+    setIsAppInstalled(standalone);
+    setIsIosDevice(/iPhone|iPad|iPod/i.test(window.navigator.userAgent));
+
+    // Register lightweight PWA Service Worker
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
   }, []);
+
+  const promptInstallApp = useCallback(async (): Promise<
+    'accepted' | 'dismissed' | 'unavailable'
+  > => {
+    if (!deferredInstallPrompt) return 'unavailable';
+    try {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsAppInstalled(true);
+        setDeferredInstallPrompt(null);
+      }
+      return choice.outcome;
+    } catch {
+      return 'unavailable';
+    }
+  }, [deferredInstallPrompt]);
 
   const toggleHideBalances = useCallback(() => {
     setHideBalances((prev) => {
@@ -117,6 +175,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         hideBalances,
         toggleHideBalances,
         displayMoney,
+        canInstallApp: Boolean(deferredInstallPrompt),
+        isAppInstalled,
+        isIosDevice,
+        promptInstallApp,
         toast,
         refreshTick,
         triggerRefresh,
