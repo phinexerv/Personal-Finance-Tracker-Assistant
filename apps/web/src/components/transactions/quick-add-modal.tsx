@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 interface AccountOption {
   id: string;
@@ -147,16 +148,15 @@ export function QuickAddTransactionModal({
             <label className="block text-xs font-medium text-[var(--text-secondary)]">
               Nominal (IDR)
             </label>
-            <input
-              type="number"
-              min="1"
-              step="1"
+            <CurrencyInput
               required
               autoFocus
-              placeholder="35000"
+              currency="IDR"
+              placeholder="35.000"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-border px-3.5 py-2.5 text-xl font-bold tabular-nums"
+              onValueChange={(canonical) => setAmount(canonical)}
+              className="mt-1.5"
+              inputClassName="text-xl font-bold"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {['15000', '25000', '50000', '100000'].map((preset) => (
@@ -166,7 +166,7 @@ export function QuickAddTransactionModal({
                   onClick={() => setAmount(preset)}
                   className="ios-glass-pill rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] hover:border-primary/60 transition-all"
                 >
-                  Rp {Number(preset).toLocaleString('id-ID')}
+                  Rp. {Number(preset).toLocaleString('id-ID')}
                 </button>
               ))}
             </div>

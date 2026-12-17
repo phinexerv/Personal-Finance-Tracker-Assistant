@@ -24,6 +24,7 @@ import {
 } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 // =========================================================
 // 6. KALKULATOR DAMPAK INFLASI NILAI UANG
@@ -56,13 +57,11 @@ export function InflationCalculator() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Nilai Uang Saat Ini (Rp)
           </label>
-          <input
-            type="number"
-            min={0}
-            step={5_000_000}
+          <CurrencyInput
+            currency="IDR"
             value={amount}
-            onChange={(e) => setAmount(Number(e.target.value))}
-            className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+            onValueChange={(_, num) => setAmount(num)}
+            className="mt-1.5"
           />
         </div>
 
@@ -250,13 +249,11 @@ export function ZakatCalculator() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Harga Emas per Gram Saat Ini (Rp)
           </label>
-          <input
-            type="number"
-            min={500000}
-            step={25000}
+          <CurrencyInput
+            currency="IDR"
             value={goldPricePerGram}
-            onChange={(e) => setGoldPricePerGram(Number(e.target.value))}
-            className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+            onValueChange={(_, num) => setGoldPricePerGram(num)}
+            className="mt-1.5"
           />
           <p className="mt-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
             Nisab 85g emas: {formatRp(result.nisabYearly)} / tahun ({formatRp(result.nisabMonthly)} / bulan)
@@ -269,39 +266,33 @@ export function ZakatCalculator() {
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Penghasilan / Gaji Bulanan (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={500000}
+              <CurrencyInput
+                currency="IDR"
                 value={monthlyIncome}
-                onChange={(e) => setMonthlyIncome(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMonthlyIncome(num)}
+                className="mt-1.5"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Bonus / Pendapatan Lainnya (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={250000}
+              <CurrencyInput
+                currency="IDR"
                 value={monthlyBonus}
-                onChange={(e) => setMonthlyBonus(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMonthlyBonus(num)}
+                className="mt-1.5"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Utang / Kewajiban Jatuh Tempo Bulan Ini (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={250000}
+              <CurrencyInput
+                currency="IDR"
                 value={monthlyBasicDebt}
-                onChange={(e) => setMonthlyBasicDebt(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMonthlyBasicDebt(num)}
+                className="mt-1.5"
               />
             </div>
           </div>
@@ -311,39 +302,33 @@ export function ZakatCalculator() {
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Uang Tunai, Tabungan &amp; Deposito (Haul ≥ 1 Thn)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={1_000_000}
+              <CurrencyInput
+                currency="IDR"
                 value={maalSavings}
-                onChange={(e) => setMaalSavings(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMaalSavings(num)}
+                className="mt-1.5"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Nilai Emas, Saham &amp; Reksadana (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={1_000_000}
+              <CurrencyInput
+                currency="IDR"
                 value={maalGoldAndInvestments}
-                onChange={(e) => setMaalGoldAndInvestments(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMaalGoldAndInvestments(num)}
+                className="mt-1.5"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Utang Jatuh Tempo (Pengurang Harta)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={500000}
+              <CurrencyInput
+                currency="IDR"
                 value={maalShortTermDebt}
-                onChange={(e) => setMaalShortTermDebt(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setMaalShortTermDebt(num)}
+                className="mt-1.5"
               />
             </div>
           </div>
@@ -519,13 +504,11 @@ export function FireCalculator() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Biaya Hidup Target / Bulan (Rp)
           </label>
-          <input
-            type="number"
-            min={0}
-            step={500000}
+          <CurrencyInput
+            currency="IDR"
             value={monthlyExpense}
-            onChange={(e) => setMonthlyExpense(Number(e.target.value))}
-            className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+            onValueChange={(_, num) => setMonthlyExpense(num)}
+            className="mt-1.5"
           />
         </div>
 
@@ -533,13 +516,11 @@ export function FireCalculator() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Aset Investasi Saat Ini (Rp)
           </label>
-          <input
-            type="number"
-            min={0}
-            step={5_000_000}
+          <CurrencyInput
+            currency="IDR"
             value={currentPortfolio}
-            onChange={(e) => setCurrentPortfolio(Number(e.target.value))}
-            className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+            onValueChange={(_, num) => setCurrentPortfolio(num)}
+            className="mt-1.5"
           />
         </div>
 
@@ -547,13 +528,11 @@ export function FireCalculator() {
           <label className="block text-xs font-semibold text-[var(--text-secondary)]">
             Investasi Rutin / Bulan (Rp)
           </label>
-          <input
-            type="number"
-            min={0}
-            step={500000}
+          <CurrencyInput
+            currency="IDR"
             value={monthlyInvestment}
-            onChange={(e) => setMonthlyInvestment(Number(e.target.value))}
-            className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+            onValueChange={(_, num) => setMonthlyInvestment(num)}
+            className="mt-1.5"
           />
         </div>
 

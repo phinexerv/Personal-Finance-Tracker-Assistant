@@ -20,6 +20,7 @@ import {
 } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 export function DebtPayoffCalculator() {
   const { theme } = useAppContext();
@@ -104,13 +105,12 @@ export function DebtPayoffCalculator() {
                     <label className="text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
                       Sisa Saldo (Rp)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={500000}
+                    <CurrencyInput
+                      currency="IDR"
                       value={debt.balance}
-                      onChange={(e) => updateDebt(debt.id, { balance: Number(e.target.value) })}
-                      className="mt-1 w-full border border-border px-2.5 py-2 text-xs tabular-nums"
+                      onValueChange={(_, num) => updateDebt(debt.id, { balance: num })}
+                      className="mt-1"
+                      inputClassName="py-2 text-xs"
                     />
                   </div>
                   <div>
@@ -133,13 +133,12 @@ export function DebtPayoffCalculator() {
                     <label className="text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
                       Min. Bayar / Bln
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      step={50000}
+                    <CurrencyInput
+                      currency="IDR"
                       value={debt.minPayment}
-                      onChange={(e) => updateDebt(debt.id, { minPayment: Number(e.target.value) })}
-                      className="mt-1 w-full border border-border px-2.5 py-2 text-xs tabular-nums"
+                      onValueChange={(_, num) => updateDebt(debt.id, { minPayment: num })}
+                      className="mt-1"
+                      inputClassName="py-2 text-xs"
                     />
                   </div>
                 </div>
@@ -151,13 +150,11 @@ export function DebtPayoffCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Dana Ekstra Pelunasan / Bulan (di luar cicilan minimum)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={100000}
+            <CurrencyInput
+              currency="IDR"
               value={extraBudget}
-              onChange={(e) => setExtraBudget(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setExtraBudget(num)}
+              className="mt-1.5"
             />
             <p className="mt-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
               Total angsuran bulanan: {formatRp(result.totalMinPayment + extraBudget)} (Total utang:{' '}

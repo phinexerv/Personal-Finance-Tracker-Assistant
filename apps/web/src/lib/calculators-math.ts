@@ -8,10 +8,10 @@ export function formatRp(value: number): string {
 export function formatCompactRp(value: number): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
-  if (abs >= 1_000_000_000) return `${sign}Rp${(abs / 1_000_000_000).toFixed(2)}M`;
-  if (abs >= 1_000_000) return `${sign}Rp${(abs / 1_000_000).toFixed(1)}jt`;
-  if (abs >= 1_000) return `${sign}Rp${Math.round(abs / 1_000)}rb`;
-  return `${sign}Rp${Math.round(abs)}`;
+  if (abs >= 1_000_000_000) return `${sign}Rp. ${(abs / 1_000_000_000).toFixed(2).replace('.', ',')}M`;
+  if (abs >= 1_000_000) return `${sign}Rp. ${(abs / 1_000_000).toFixed(1).replace('.', ',')}jt`;
+  if (abs >= 1_000) return `${sign}Rp. ${Math.round(abs / 1_000)}rb`;
+  return `${sign}Rp. ${Math.round(abs)}`;
 }
 
 // =========================================================

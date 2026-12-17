@@ -12,9 +12,9 @@ import {
 
 describe('money utilities', () => {
   it('formats IDR currency in Indonesian convention', () => {
-    expect(formatCurrency('1500000', 'IDR')).toBe('Rp 1.500.000');
-    expect(formatCurrency('-35000', 'IDR')).toBe('-Rp 35.000');
-    expect(formatCurrency('12500.50', 'IDR')).toBe('Rp 12.500,50');
+    expect(formatCurrency('1500000', 'IDR')).toBe('Rp. 1.500.000');
+    expect(formatCurrency('-35000', 'IDR')).toBe('-Rp. 35.000');
+    expect(formatCurrency('12500.50', 'IDR')).toBe('Rp. 12.500,50');
   });
 
   it('avoids floating point precision issues in arithmetic', () => {

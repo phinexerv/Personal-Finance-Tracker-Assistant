@@ -7,6 +7,7 @@ import { apiClient } from '@/lib/api';
 import { isSubscriptionBillNote } from '@/lib/subscriptions-catalog';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 interface BillItem {
   id: string;
@@ -91,14 +92,13 @@ export default function BillsPage() {
             onChange={(e) => setName(e.target.value)}
             className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
-          <input
-            type="number"
+          <CurrencyInput
             required
-            min="1"
-            placeholder="Nominal (IDR)"
+            currency="IDR"
+            placeholder="Nominal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-sm tabular-nums"
+            onValueChange={(canonical) => setAmount(canonical)}
+            inputClassName="rounded-lg py-2"
           />
           <input
             type="date"

@@ -45,7 +45,7 @@ export function multiplyMoney(a: MoneyInput, b: MoneyInput): string {
 }
 
 /**
- * Memformat angka uang sesuai konvensi Indonesia (default IDR: "Rp 1.500.000").
+ * Memformat angka uang sesuai konvensi Indonesia (default IDR: "Rp. 1.500.000" / "Rp. 12.500,50").
  */
 export function formatCurrency(
   amount: MoneyInput,
@@ -59,11 +59,11 @@ export function formatCurrency(
 
   if (normalizedCurrency === 'IDR') {
     const hasFraction = !absDec.modulo(1).isZero();
-    const formattedNumber = new Intl.NumberFormat(locale, {
+    const formattedNumber = new Intl.NumberFormat('id-ID', {
       minimumFractionDigits: hasFraction ? 2 : 0,
       maximumFractionDigits: hasFraction ? 2 : 0,
     }).format(absDec.toNumber());
-    return `${isNegative ? '-' : ''}Rp ${formattedNumber}`;
+    return `${isNegative ? '-' : ''}Rp. ${formattedNumber}`;
   }
 
   return new Intl.NumberFormat(locale, {

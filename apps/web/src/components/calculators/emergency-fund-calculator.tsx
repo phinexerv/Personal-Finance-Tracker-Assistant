@@ -11,6 +11,7 @@ import {
 } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 export function EmergencyFundCalculator() {
   const { toast, triggerRefresh } = useAppContext();
@@ -76,26 +77,22 @@ export function EmergencyFundCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Pengeluaran Pokok / Bulan (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={250000}
+            <CurrencyInput
+              currency="IDR"
               value={monthlyExpense}
-              onChange={(e) => setMonthlyExpense(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setMonthlyExpense(num)}
+              className="mt-1.5"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Cicilan Wajib / Bulan (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={250000}
+            <CurrencyInput
+              currency="IDR"
               value={monthlyDebt}
-              onChange={(e) => setMonthlyDebt(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setMonthlyDebt(num)}
+              className="mt-1.5"
             />
           </div>
         </div>
@@ -137,26 +134,22 @@ export function EmergencyFundCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Dana Darurat Tersedia Saat Ini (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={500000}
+            <CurrencyInput
+              currency="IDR"
               value={currentSaved}
-              onChange={(e) => setCurrentSaved(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setCurrentSaved(num)}
+              className="mt-1.5"
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Kemampuan Menabung / Bulan (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={250000}
+            <CurrencyInput
+              currency="IDR"
               value={monthlySavingAbility}
-              onChange={(e) => setMonthlySavingAbility(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setMonthlySavingAbility(num)}
+              className="mt-1.5"
             />
           </div>
         </div>

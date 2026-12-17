@@ -5,6 +5,7 @@ import { Check, Copy, Plus, Receipt, Trash2, Users } from 'lucide-react';
 import { calculateSplitBill, formatRp, type SplitBillPerson } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 export function SplitBillCalculator() {
   const { toast } = useAppContext();
@@ -121,13 +122,11 @@ export function SplitBillCalculator() {
               <label className="block text-xs font-semibold text-[var(--text-secondary)]">
                 Total Subtotal Sebelum Pajak (Rp)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={1000}
+              <CurrencyInput
+                currency="IDR"
                 value={equalSubtotal}
-                onChange={(e) => setEqualSubtotal(Number(e.target.value))}
-                className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(_, num) => setEqualSubtotal(num)}
+                className="mt-1.5"
               />
             </div>
             <div>
@@ -171,14 +170,13 @@ export function SplitBillCalculator() {
                     placeholder="Nama"
                     className="col-span-5 border border-border px-3 py-2 text-sm"
                   />
-                  <input
-                    type="number"
-                    min={0}
-                    step={1000}
+                  <CurrencyInput
+                    currency="IDR"
                     value={person.subtotal}
-                    onChange={(e) => updatePerson(person.id, { subtotal: Number(e.target.value) })}
-                    placeholder="Subtotal (Rp)"
-                    className="col-span-6 border border-border px-3 py-2 text-sm tabular-nums"
+                    onValueChange={(_, num) => updatePerson(person.id, { subtotal: num })}
+                    placeholder="Subtotal"
+                    className="col-span-6"
+                    inputClassName="py-2"
                   />
                   <button
                     type="button"
@@ -227,13 +225,11 @@ export function SplitBillCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Diskon / Voucher (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={5000}
+            <CurrencyInput
+              currency="IDR"
               value={discountAmount}
-              onChange={(e) => setDiscountAmount(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setDiscountAmount(num)}
+              className="mt-1.5"
             />
           </div>
         </div>

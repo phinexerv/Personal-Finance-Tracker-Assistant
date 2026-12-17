@@ -1,4 +1,5 @@
 export type CalculatorId =
+  | 'currency-converter'
   | 'split-bill'
   | 'compound-interest'
   | 'emergency-fund'
@@ -22,6 +23,21 @@ export interface CalculatorMeta {
 }
 
 export const CALCULATOR_CATALOG: CalculatorMeta[] = [
+  {
+    id: 'currency-converter',
+    title: 'Konversi Mata Uang Live (IDR & Dunia)',
+    shortTitle: 'Konversi Kurs',
+    badge: 'Kurs Live & Tren',
+    category: 'harian',
+    description:
+      'Konversi IDR ke 24 mata uang negara lain (USD, SGD, MYR, EUR, JPY, SAR, dll.) dengan kurs pasar otomatis terbaru & grafik tren kenaikan/penurunan bulanan.',
+    features: ['Auto-Update Kurs Pasar', '24 Mata Uang Dunia', 'Grafik Tren 1–12 Bulan'],
+    accentBg: 'from-sky-500/18 via-blue-500/8 to-transparent',
+    badgeClass:
+      'border-sky-400/40 bg-sky-500/12 text-sky-700 dark:text-sky-300',
+    iconClass:
+      'border-sky-400/35 bg-sky-500/12 text-sky-600 dark:text-sky-300',
+  },
   {
     id: 'split-bill',
     title: 'Kalkulator Split Bill & Pajak Resto',

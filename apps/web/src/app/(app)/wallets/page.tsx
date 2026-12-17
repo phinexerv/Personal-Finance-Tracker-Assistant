@@ -6,6 +6,7 @@ import { formatCurrency, type IndonesianInstitution } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import {
   InstitutionPicker,
   type WalletAccountType,
@@ -364,18 +365,16 @@ export default function WalletsPage() {
                       <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
                         Saldo Baru ({w.currency})
                       </label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
+                      <CurrencyInput
                         autoFocus
                         required
+                        currency={w.currency}
                         value={editBalanceValue}
-                        onChange={(e) => setEditBalanceValue(e.target.value)}
+                        onValueChange={(canonical) => setEditBalanceValue(canonical)}
                         onKeyDown={(e) => {
                           if (e.key === 'Escape') setEditingBalanceId(null);
                         }}
-                        className="w-full rounded-xl border border-border px-3 py-1.5 text-base font-bold tabular-nums"
+                        inputClassName="rounded-xl py-1.5 text-base font-bold"
                       />
                       {editBalanceValue.trim() !== '' && !Number.isNaN(parsedEditNum) && parsedEditNum >= 0 && (
                         <div className="flex items-center justify-between text-[11px] tabular-nums">
@@ -532,13 +531,11 @@ export default function WalletsPage() {
                 <option value="SAVINGS">Tabungan</option>
                 <option value="INVESTMENT">Investasi</option>
               </select>
-              <input
-                type="number"
-                min="0"
-                placeholder="Saldo awal (IDR)"
+              <CurrencyInput
+                currency="IDR"
+                placeholder="Saldo awal"
                 value={initialBalance}
-                onChange={(e) => setInitialBalance(e.target.value)}
-                className="rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm tabular-nums"
+                onValueChange={(canonical) => setInitialBalance(canonical)}
               />
             </div>
 
@@ -576,14 +573,12 @@ export default function WalletsPage() {
                 ))}
               </select>
             </div>
-            <input
-              type="number"
+            <CurrencyInput
               required
-              min="1"
-              placeholder="Nominal transfer (IDR)"
+              currency="IDR"
+              placeholder="Nominal transfer"
               value={transferAmount}
-              onChange={(e) => setTransferAmount(e.target.value)}
-              className="w-full rounded-2xl border border-border bg-background px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(canonical) => setTransferAmount(canonical)}
             />
             <Button type="submit" disabled={wallets.length < 2}>
               Kirim Transfer

@@ -16,6 +16,7 @@ import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import {
   computeDefaultEndDate,
   encodeSubscriptionNote,
@@ -526,14 +527,12 @@ export default function SubscriptionsPage() {
                   <label className="mb-1 block text-xs font-medium text-[var(--text-secondary)]">
                     Biaya (IDR)
                   </label>
-                  <input
-                    type="number"
+                  <CurrencyInput
                     required
-                    min="1"
-                    placeholder="120000"
+                    currency="IDR"
+                    placeholder="120.000"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                    onValueChange={(canonical) => setAmount(canonical)}
                   />
                 </div>
                 <div>

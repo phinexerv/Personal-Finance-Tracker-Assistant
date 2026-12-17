@@ -14,6 +14,7 @@ import {
 import { calculateKprAmortization, formatCompactRp, formatRp } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 export function KprCalculator() {
   const { theme } = useAppContext();
@@ -55,13 +56,11 @@ export function KprCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Harga Properti (Rp)
             </label>
-            <input
-              type="number"
-              min={50_000_000}
-              step={25_000_000}
+            <CurrencyInput
+              currency="IDR"
               value={propertyPrice}
-              onChange={(e) => setPropertyPrice(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setPropertyPrice(num)}
+              className="mt-1.5"
             />
           </div>
 

@@ -7,6 +7,7 @@ import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 import { GoalsConcentricCard } from '@/components/finance/analytics-widgets';
 
 interface GoalItem {
@@ -201,22 +202,18 @@ export default function GoalsPage() {
                   className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
                 />
                 <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
+                  <CurrencyInput
                     required
-                    min="1"
-                    placeholder="Nominal target (IDR)"
+                    currency="IDR"
+                    placeholder="Nominal target"
                     value={targetAmount}
-                    onChange={(e) => setTargetAmount(e.target.value)}
-                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                    onValueChange={(canonical) => setTargetAmount(canonical)}
                   />
-                  <input
-                    type="number"
-                    min="0"
+                  <CurrencyInput
+                    currency="IDR"
                     placeholder="Saldo awal (opsional)"
                     value={initialAmount}
-                    onChange={(e) => setInitialAmount(e.target.value)}
-                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm tabular-nums"
+                    onValueChange={(canonical) => setInitialAmount(canonical)}
                   />
                 </div>
                 <div>
@@ -293,32 +290,32 @@ export default function GoalsPage() {
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                          Nominal Target (IDR)
+                          Nominal Target ({g.currency})
                         </label>
-                        <input
-                          type="number"
+                        <CurrencyInput
                           required
-                          min="1"
+                          currency={g.currency}
                           value={editDraft.targetAmount}
-                          onChange={(e) =>
-                            setEditDraft((prev) => ({ ...prev, targetAmount: e.target.value }))
+                          onValueChange={(canonical) =>
+                            setEditDraft((prev) => ({ ...prev, targetAmount: canonical }))
                           }
-                          className="mt-1 w-full rounded-2xl border border-border px-3 py-2 text-sm tabular-nums"
+                          className="mt-1"
+                          inputClassName="py-2"
                         />
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                          Terkumpul Saat Ini (IDR)
+                          Terkumpul Saat Ini ({g.currency})
                         </label>
-                        <input
-                          type="number"
+                        <CurrencyInput
                           required
-                          min="0"
+                          currency={g.currency}
                           value={editDraft.currentAmount}
-                          onChange={(e) =>
-                            setEditDraft((prev) => ({ ...prev, currentAmount: e.target.value }))
+                          onValueChange={(canonical) =>
+                            setEditDraft((prev) => ({ ...prev, currentAmount: canonical }))
                           }
-                          className="mt-1 w-full rounded-2xl border border-border px-3 py-2 text-sm tabular-nums"
+                          className="mt-1"
+                          inputClassName="py-2"
                         />
                       </div>
                     </div>
@@ -436,15 +433,15 @@ export default function GoalsPage() {
                     ) : null}
 
                     <div className="pt-1 flex gap-2">
-                      <input
-                        type="number"
-                        min="1"
-                        placeholder="Tambah setoran (IDR)"
+                      <CurrencyInput
+                        currency={g.currency}
+                        placeholder="Tambah setoran"
                         value={depositMap[g.id] ?? ''}
-                        onChange={(e) =>
-                          setDepositMap((prev) => ({ ...prev, [g.id]: e.target.value }))
+                        onValueChange={(canonical) =>
+                          setDepositMap((prev) => ({ ...prev, [g.id]: canonical }))
                         }
-                        className="flex-1 rounded-2xl border border-border px-3.5 py-2 text-sm tabular-nums"
+                        className="flex-1"
+                        inputClassName="py-2"
                       />
                       <Button size="sm" onClick={() => handleDeposit(g.id)}>
                         Setor

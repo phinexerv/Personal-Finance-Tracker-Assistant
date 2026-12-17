@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   Banknote,
   Check,
@@ -19,6 +20,7 @@ import {
   type CalculatorId,
   type CalculatorMeta,
 } from '@/components/calculators/calculator-catalog';
+import { CurrencyConverterCalculator } from '@/components/calculators/currency-converter-calculator';
 import { SplitBillCalculator } from '@/components/calculators/split-bill-calculator';
 import { CompoundInterestCalculator } from '@/components/calculators/compound-interest-calculator';
 import { EmergencyFundCalculator } from '@/components/calculators/emergency-fund-calculator';
@@ -32,6 +34,8 @@ import {
 
 function ToolIcon({ id, className }: { id: CalculatorId; className?: string }) {
   switch (id) {
+    case 'currency-converter':
+      return <ArrowLeftRight className={className} />;
     case 'split-bill':
       return <Receipt className={className} />;
     case 'compound-interest':
@@ -53,6 +57,8 @@ function ToolIcon({ id, className }: { id: CalculatorId; className?: string }) {
 
 function ActiveCalculatorView({ id }: { id: CalculatorId }) {
   switch (id) {
+    case 'currency-converter':
+      return <CurrencyConverterCalculator />;
     case 'split-bill':
       return <SplitBillCalculator />;
     case 'compound-interest':

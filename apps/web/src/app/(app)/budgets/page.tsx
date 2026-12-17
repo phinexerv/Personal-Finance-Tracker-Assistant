@@ -5,6 +5,7 @@ import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 interface BudgetRow {
   id: string;
@@ -101,14 +102,14 @@ export default function BudgetsPage() {
               </option>
             ))}
           </select>
-          <input
-            type="number"
+          <CurrencyInput
             required
-            min="1"
-            placeholder="Batas bulanan (IDR)"
+            currency="IDR"
+            placeholder="Batas bulanan"
             value={limitAmount}
-            onChange={(e) => setLimitAmount(e.target.value)}
-            className="w-56 rounded-lg border border-border bg-background px-3 py-2 text-sm tabular-nums"
+            onValueChange={(canonical) => setLimitAmount(canonical)}
+            className="w-56"
+            inputClassName="rounded-lg py-2"
           />
           <Button type="submit">Simpan Anggaran</Button>
         </form>

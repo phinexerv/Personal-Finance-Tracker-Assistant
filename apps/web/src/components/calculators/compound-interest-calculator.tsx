@@ -13,6 +13,7 @@ import {
 import { calculateCompoundInterest, formatCompactRp, formatRp } from '@/lib/calculators-math';
 import { useAppContext } from '@/components/providers';
 import { Card } from '@/components/ui/primitives';
+import { CurrencyInput } from '@/components/ui/currency-input';
 
 export function CompoundInterestCalculator() {
   const { theme } = useAppContext();
@@ -50,13 +51,11 @@ export function CompoundInterestCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Modal Awal (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={500000}
+            <CurrencyInput
+              currency="IDR"
               value={initialPrincipal}
-              onChange={(e) => setInitialPrincipal(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setInitialPrincipal(num)}
+              className="mt-1.5"
             />
           </div>
 
@@ -64,13 +63,11 @@ export function CompoundInterestCalculator() {
             <label className="block text-xs font-semibold text-[var(--text-secondary)]">
               Investasi Rutin per Bulan (Rp)
             </label>
-            <input
-              type="number"
-              min={0}
-              step={100000}
+            <CurrencyInput
+              currency="IDR"
               value={monthlyContribution}
-              onChange={(e) => setMonthlyContribution(Number(e.target.value))}
-              className="mt-1.5 w-full border border-border px-3.5 py-2.5 text-sm tabular-nums"
+              onValueChange={(_, num) => setMonthlyContribution(num)}
+              className="mt-1.5"
             />
           </div>
 

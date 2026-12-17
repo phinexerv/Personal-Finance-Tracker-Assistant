@@ -8,6 +8,7 @@ import {
   BarChart3,
   Calculator,
   CalendarClock,
+  Globe,
   Home,
   Layers,
   Moon,
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { href: '/bills', label: 'Tagihan', icon: CalendarClock },
   { href: '/reports', label: 'Analitik', icon: BarChart3 },
   { href: '/calculators', label: 'Kalkulator', icon: Calculator },
+  { href: '/currency', label: 'Konversi Kurs', icon: Globe },
   { href: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
