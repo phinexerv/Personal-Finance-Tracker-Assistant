@@ -802,6 +802,25 @@ body {
   animation: ui-hairline-progress 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+@media (max-width: 767px) {
+  .ios-orb {
+    filter: blur(56px);
+  }
+  .ios-orb-4 {
+    display: none;
+  }
+  .ios-glass,
+  .p3-glass {
+    backdrop-filter: blur(18px) saturate(175%);
+    -webkit-backdrop-filter: blur(18px) saturate(175%);
+  }
+  .ios-glass-strong,
+  .p3-glass-strong {
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-fade-up,
   .ui-shell-sidebar,

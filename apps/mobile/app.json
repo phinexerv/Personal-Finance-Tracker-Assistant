@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "FinTrack Assistant",
-    "slug": "fintrack-assistant",
+    "name": "Finance Fleur",
+    "slug": "finance-fleur",
     "scheme": "fintrack",
     "version": "0.1.0",
     "orientation": "portrait",

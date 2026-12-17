@@ -21,7 +21,7 @@ export function BrandLogo({ size = 'lg', framed = true, className }: BrandLogoPr
   if (!framed) {
     return (
       <img
-        src="/logo.png"
+        src="/logo-mark.png"
         alt="Finance Fleur Logo"
         draggable={false}
         className={cn(
@@ -42,7 +42,7 @@ export function BrandLogo({ size = 'lg', framed = true, className }: BrandLogoPr
       )}
     >
       <img
-        src="/logo.png"
+        src="/logo-mark.png"
         alt="Finance Fleur Logo"
         draggable={false}
         className="h-full w-full select-none object-contain drop-shadow-[0_4px_10px_rgba(37,99,235,0.28)]"

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -20,17 +21,72 @@ import {
   type CalculatorId,
   type CalculatorMeta,
 } from '@/components/calculators/calculator-catalog';
-import { CurrencyConverterCalculator } from '@/components/calculators/currency-converter-calculator';
-import { SplitBillCalculator } from '@/components/calculators/split-bill-calculator';
-import { CompoundInterestCalculator } from '@/components/calculators/compound-interest-calculator';
-import { EmergencyFundCalculator } from '@/components/calculators/emergency-fund-calculator';
-import { KprCalculator } from '@/components/calculators/kpr-calculator';
-import { DebtPayoffCalculator } from '@/components/calculators/debt-payoff-calculator';
-import {
-  FireCalculator,
-  InflationCalculator,
-  ZakatCalculator,
-} from '@/components/calculators/inflation-zakat-fire-calculators';
+import { Skeleton } from '@/components/ui/primitives';
+
+function CalculatorLoadingFallback() {
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <Skeleton className="h-[360px] lg:col-span-5" />
+      <Skeleton className="h-[360px] lg:col-span-7" />
+    </div>
+  );
+}
+
+const CurrencyConverterCalculator = dynamic(
+  () =>
+    import('@/components/calculators/currency-converter-calculator').then(
+      (m) => m.CurrencyConverterCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
+const SplitBillCalculator = dynamic(
+  () => import('@/components/calculators/split-bill-calculator').then((m) => m.SplitBillCalculator),
+  { loading: CalculatorLoadingFallback },
+);
+const CompoundInterestCalculator = dynamic(
+  () =>
+    import('@/components/calculators/compound-interest-calculator').then(
+      (m) => m.CompoundInterestCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
+const EmergencyFundCalculator = dynamic(
+  () =>
+    import('@/components/calculators/emergency-fund-calculator').then(
+      (m) => m.EmergencyFundCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
+const KprCalculator = dynamic(
+  () => import('@/components/calculators/kpr-calculator').then((m) => m.KprCalculator),
+  { loading: CalculatorLoadingFallback },
+);
+const DebtPayoffCalculator = dynamic(
+  () =>
+    import('@/components/calculators/debt-payoff-calculator').then((m) => m.DebtPayoffCalculator),
+  { loading: CalculatorLoadingFallback },
+);
+const InflationCalculator = dynamic(
+  () =>
+    import('@/components/calculators/inflation-zakat-fire-calculators').then(
+      (m) => m.InflationCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
+const ZakatCalculator = dynamic(
+  () =>
+    import('@/components/calculators/inflation-zakat-fire-calculators').then(
+      (m) => m.ZakatCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
+const FireCalculator = dynamic(
+  () =>
+    import('@/components/calculators/inflation-zakat-fire-calculators').then(
+      (m) => m.FireCalculator,
+    ),
+  { loading: CalculatorLoadingFallback },
+);
 
 function ToolIcon({ id, className }: { id: CalculatorId; className?: string }) {
   switch (id) {

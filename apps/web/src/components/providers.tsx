@@ -37,6 +37,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     const initial = saved === 'dark' || saved === 'light' ? saved : 'light';
     setTheme(initial);
     document.documentElement.classList.toggle('dark', initial === 'dark');
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute('content', initial === 'dark' ? '#070912' : '#F1F3F9'));
 
     const cached = getCachedProfile();
     if (cached) {
@@ -54,6 +57,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       const next = prev === 'dark' ? 'light' : 'dark';
       document.documentElement.classList.toggle('dark', next === 'dark');
       window.localStorage.setItem('fintrack_theme_v2', next);
+      document
+        .querySelectorAll('meta[name="theme-color"]')
+        .forEach((m) => m.setAttribute('content', next === 'dark' ? '#070912' : '#F1F3F9'));
       return next;
     });
   }, []);

@@ -11,6 +11,7 @@ import {
   Globe,
   Home,
   Layers,
+  LayoutGrid,
   Moon,
   PieChart,
   Plus,
@@ -18,6 +19,7 @@ import {
   Sun,
   Target,
   Wallet,
+  X,
 } from 'lucide-react';
 import { apiClient, hasStoredSession } from '@/lib/api';
 import { extractUserProfile } from '@/lib/cache';
@@ -63,7 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { theme, toggleTheme, refreshTick, profile, updateProfile } = useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [introPhase, setIntroPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     try {
@@ -214,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Floating Top Bar with User Photo & Name */}
-      <header className="ui-shell-header sticky top-0 z-30 mx-3 mt-3 flex items-center justify-between gap-2 ios-glass-strong rounded-full px-3.5 py-2 md:hidden">
+      <header className="ui-shell-header sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 mx-3 mt-3 flex items-center justify-between gap-2 ios-glass-strong rounded-full px-3.5 py-2 md:hidden">
         <Link href="/settings" className="flex min-w-0 items-center gap-2.5">
           {profile?.avatarUrl ? (
             <img
@@ -229,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
           <span className="ios-title truncate text-sm">{displayName}</span>
         </Link>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <Link
             href="/calculators"
             aria-label="Kalkulator Keuangan"
@@ -253,18 +260,77 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Moon className="h-4 w-4 text-[#0B0D14]" />
             )}
           </button>
-          <Link
-            href="/settings"
-            aria-label="Pengaturan"
-            className="ios-glass-pill rounded-full p-2 text-[var(--text-primary)]"
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((o) => !o)}
+            aria-label="Buka semua menu"
+            aria-expanded={mobileMenuOpen}
+            className={`ios-glass-pill rounded-full p-2 transition-colors ${
+              mobileMenuOpen
+                ? 'text-primary border-primary/50'
+                : 'text-[var(--text-primary)]'
+            }`}
           >
-            <Settings className="h-4 w-4" />
-          </Link>
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+          </button>
         </div>
       </header>
 
+      {/* Mobile Full-Menu Glass Sheet (1-tap access to ALL pages including Transaksi, Anggaran, Tagihan, Konversi Kurs) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Semua Menu Finance Fleur"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="ios-glass-strong ui-fade-up w-full max-w-lg rounded-t-[30px] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-current opacity-20" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <BrandLogo size="xs" framed={false} />
+                <h2 className="ios-title text-base">Semua Menu Finance Fleur</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Tutup menu"
+                className="ios-glass-pill rounded-full p-1.5 text-[var(--text-secondary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5">
+              {NAV_ITEMS.map((item) => {
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl p-3 text-center transition-all active:scale-95 ${
+                      active
+                        ? 'ios-nav-active'
+                        : 'bg-surface-muted/55 border border-[var(--hairline)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5 shrink-0" />
+                    <span className="text-[11px] font-semibold leading-tight">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
-      <main className="flex-1 md:pl-[17.5rem] pb-28 md:pb-10">
+      <main className="flex-1 md:pl-[17.5rem] pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10">
         <div key={pathname} className="ui-page-enter mx-auto max-w-6xl p-4 sm:p-6">
           {children}
         </div>

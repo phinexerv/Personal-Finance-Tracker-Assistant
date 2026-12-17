@@ -23,7 +23,7 @@ const mobileTokenStorage: TokenStorage = {
 };
 
 export const mobileApi = new FinTrackApiClient({
-  baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:4000/api/v1',
+  baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'https://fintrack-api-zeta.vercel.app/api/v1',
   tokenStorage: mobileTokenStorage,
 });
 
