@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/api';
+import { useAppContext } from '@/components/providers';
 
 declare global {
   interface Window {
@@ -93,8 +94,16 @@ export function OtpCodeInput({
 
 function loadScriptOnce(src: string, id: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    if (document.getElementById(id)) {
-      resolve();
+    const existing = document.getElementById(id) as HTMLScriptElement | null;
+    if (existing) {
+      if (existing.dataset.loaded === '1') {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error(`Gagal memuat SDK: ${id}`)), {
+        once: true,
+      });
       return;
     }
     const script = document.createElement('script');
@@ -102,7 +111,10 @@ function loadScriptOnce(src: string, id: string): Promise<void> {
     script.src = src;
     script.async = true;
     script.defer = true;
-    script.onload = () => resolve();
+    script.onload = () => {
+      script.dataset.loaded = '1';
+      resolve();
+    };
     script.onerror = () => reject(new Error(`Gagal memuat SDK: ${id}`));
     document.head.appendChild(script);
   });
@@ -117,11 +129,70 @@ export function SocialLoginButtons({
   onNotify: (msg: string, variant: 'success' | 'error' | 'info') => void;
   disabled?: boolean;
 }) {
+  const { theme } = useAppContext();
+  const googleBtnRef = useRef<HTMLDivElement>(null);
+  const onAuthSuccessRef = useRef(onAuthSuccess);
+  const onNotifyRef = useRef(onNotify);
+  onAuthSuccessRef.current = onAuthSuccess;
+  onNotifyRef.current = onNotify;
+
   const [busyProvider, setBusyProvider] = useState<'google' | 'facebook' | null>(null);
+  const [googleRendered, setGoogleRendered] = useState(false);
+
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
   const facebookAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID ?? '';
 
-  async function handleGoogleClick() {
+  // Render official Google Identity Services popup button when Client ID is configured
+  // (works reliably on Brave, Safari, Chrome, Edge, and mobile without One Tap suppression)
+  useEffect(() => {
+    if (!googleClientId || !googleBtnRef.current) return;
+    let active = true;
+
+    loadScriptOnce('https://accounts.google.com/gsi/client', 'google-gsi-sdk')
+      .then(() => {
+        if (!active || !googleBtnRef.current || !window.google?.accounts?.id) return;
+
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          use_fedcm_for_prompt: false,
+          callback: async (resp) => {
+            if (!resp.credential) return;
+            setBusyProvider('google');
+            try {
+              const res = await apiClient.googleLogin(resp.credential, 'Web Google');
+              onAuthSuccessRef.current(res.user);
+            } catch (err) {
+              onNotifyRef.current(
+                err instanceof Error ? err.message : 'Login Google gagal',
+                'error',
+              );
+            } finally {
+              setBusyProvider(null);
+            }
+          },
+        });
+
+        googleBtnRef.current.innerHTML = '';
+        const btnWidth = Math.min(360, Math.max(240, googleBtnRef.current.offsetWidth || 320));
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          type: 'standard',
+          theme: theme === 'dark' ? 'filled_black' : 'outline',
+          size: 'large',
+          shape: 'pill',
+          text: 'continue_with',
+          locale: 'id',
+          width: btnWidth,
+        });
+        setGoogleRendered(true);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [googleClientId, theme]);
+
+  async function handleGoogleFallbackClick() {
     if (!googleClientId) {
       onNotify(
         'Login Google siap aktif setelah NEXT_PUBLIC_GOOGLE_CLIENT_ID & GOOGLE_CLIENT_ID ditambahkan di Vercel.',
@@ -129,33 +200,8 @@ export function SocialLoginButtons({
       );
       return;
     }
-    setBusyProvider('google');
-    try {
-      await loadScriptOnce('https://accounts.google.com/gsi/client', 'google-gsi-sdk');
-      if (!window.google?.accounts?.id) {
-        throw new Error('Google Sign-In belum siap.');
-      }
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: async (resp) => {
-          if (!resp.credential) {
-            setBusyProvider(null);
-            return;
-          }
-          try {
-            const res = await apiClient.googleLogin(resp.credential, 'Web Google');
-            onAuthSuccess(res.user);
-          } catch (err) {
-            onNotify(err instanceof Error ? err.message : 'Login Google gagal', 'error');
-          } finally {
-            setBusyProvider(null);
-          }
-        },
-      });
+    if (window.google?.accounts?.id) {
       window.google.accounts.id.prompt();
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Gagal membuka Google Sign-In', 'error');
-      setBusyProvider(null);
     }
   }
 
@@ -212,39 +258,63 @@ export function SocialLoginButtons({
         <div className="h-px flex-1 bg-[var(--hairline)]" />
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          disabled={disabled || busyProvider !== null}
-          onClick={() => void handleGoogleClick()}
-          className="ios-glass-pill flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
-        >
-          <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"
+      <div className="space-y-2.5">
+        {googleClientId ? (
+          <div className="flex flex-col items-center">
+            <div
+              ref={googleBtnRef}
+              className={`w-full flex justify-center min-h-[42px] ${
+                disabled || busyProvider !== null ? 'opacity-60 pointer-events-none' : ''
+              }`}
             />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.22 21.29 7.29 24 12 24z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.23 14.27A7.24 7.24 0 0 1 4.85 12c0-.79.14-1.56.38-2.27V6.65H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.35l3.98-3.08z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.74c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.29 0 3.22 2.71 1.25 6.65l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"
-            />
-          </svg>
-          <span>{busyProvider === 'google' ? 'Memproses...' : 'Google'}</span>
-        </button>
+            {busyProvider === 'google' && (
+              <p className="mt-1 text-xs font-medium text-primary">Memverifikasi akun Google...</p>
+            )}
+            {!googleRendered && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => void handleGoogleFallbackClick()}
+                className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
+              >
+                <span>Memuat Google Sign-In...</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={disabled || busyProvider !== null}
+            onClick={() => void handleGoogleFallbackClick()}
+            className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
+          >
+            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                fill="#4285F4"
+                d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45c-.28 1.48-1.12 2.74-2.38 3.58v2.98h3.85c2.25-2.07 3.57-5.12 3.57-8.59z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-3.15 0-5.82-2.13-6.77-4.99H1.25v3.08C3.22 21.29 7.29 24 12 24z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.23 14.27A7.24 7.24 0 0 1 4.85 12c0-.79.14-1.56.38-2.27V6.65H1.25A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.25 5.35l3.98-3.08z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.74c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.29 0 3.22 2.71 1.25 6.65l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"
+              />
+            </svg>
+            <span>Lanjutkan dengan Google</span>
+          </button>
+        )}
 
         <button
           type="button"
           disabled={disabled || busyProvider !== null}
           onClick={() => void handleFacebookClick()}
-          className="ios-glass-pill flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
+          className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path
@@ -252,7 +322,7 @@ export function SocialLoginButtons({
               d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.69.24 2.69.24v2.97h-1.52c-1.5 0-1.96.93-1.96 1.89v2.26h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"
             />
           </svg>
-          <span>{busyProvider === 'facebook' ? 'Memproses...' : 'Facebook'}</span>
+          <span>{busyProvider === 'facebook' ? 'Memproses...' : 'Lanjutkan dengan Facebook'}</span>
         </button>
       </div>
     </div>
