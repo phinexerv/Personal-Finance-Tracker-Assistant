@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@fintrack/db';
 import Decimal from 'decimal.js';
-import PDFDocument from 'pdfkit';
-import { calculateBudgetStatus, formatCurrency, toFixedMoneyString } from '@fintrack/shared';
+import {
+  calculateBudgetStatus,
+  calculateGoalMonthlySuggestion,
+  toFixedMoneyString,
+} from '@fintrack/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BudgetsService } from '../budgets/budgets.service';
+import { buildFinanceFleurPdf } from './pdf-statement.builder';
 
 export interface ReportFilter {
   startDate?: Date;
@@ -521,70 +525,106 @@ export class ReportsService {
   }
 
   async exportPdf(userId: string, filter: ReportFilter): Promise<Buffer> {
-    const [user, report] = await Promise.all([
+    const [user, accounts, goals, report] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { fullName: true, defaultCurrency: true },
+        select: { fullName: true, email: true, defaultCurrency: true },
+      }),
+      this.prisma.account.findMany({
+        where: { userId, deletedAt: null, isArchived: false },
+        select: {
+          name: true,
+          type: true,
+          institutionName: true,
+          currency: true,
+          currentBalance: true,
+        },
+        orderBy: { currentBalance: 'desc' },
+      }),
+      this.prisma.goal.findMany({
+        where: { userId, deletedAt: null, status: { in: ['ACTIVE', 'COMPLETED'] } },
+        select: {
+          name: true,
+          targetAmount: true,
+          currentAmount: true,
+          currency: true,
+          deadline: true,
+        },
+        orderBy: [{ status: 'asc' }, { deadline: 'asc' }],
+        take: 4,
       }),
       this.getCashflowReport(userId, filter),
     ]);
 
     const currency = user?.defaultCurrency ?? 'IDR';
+    const totalBalanceDec = accounts.reduce(
+      (sum, acc) => sum.plus(new Decimal(acc.currentBalance.toString())),
+      new Decimal(0),
+    );
+    const incomeDec = new Decimal(report.summary.income);
+    const netDec = new Decimal(report.summary.net);
+    const savingsRate = incomeDec.isZero()
+      ? 0
+      : netDec
+          .dividedBy(incomeDec)
+          .times(100)
+          .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
+          .toNumber();
 
-    return new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 48, size: 'A4' });
-      const chunks: Buffer[] = [];
-      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
+    const incomeCount = report.transactions.filter((t) => t.type === 'INCOME').length;
+    const expenseCount = report.transactions.filter((t) => t.type === 'EXPENSE').length;
 
-      doc.fontSize(20).fillColor('#0F766E').text('FinTrack Assistant — Laporan Keuangan');
-      doc
-        .fontSize(10)
-        .fillColor('#475569')
-        .text(`Pengguna: ${user?.fullName ?? 'Pengguna FinTrack'}`)
-        .text(`Dibuat pada: ${new Date().toISOString().slice(0, 10)}`);
+    const periodLabel =
+      filter.startDate || filter.endDate
+        ? `${filter.startDate?.toISOString().slice(0, 10) ?? 'Awal'} s/d ${filter.endDate?.toISOString().slice(0, 10) ?? 'Sekarang'}`
+        : 'Semua Periode';
 
-      if (filter.startDate || filter.endDate) {
-        doc.text(
-          `Periode: ${filter.startDate?.toISOString().slice(0, 10) ?? 'Awal'} s/d ${filter.endDate?.toISOString().slice(0, 10) ?? 'Sekarang'}`,
+    return buildFinanceFleurPdf({
+      userName: user?.fullName ?? 'Pengguna Finance Fleur',
+      userEmail: user?.email ?? '-',
+      currency,
+      periodLabel,
+      generatedAt: new Date(),
+      totalBalance: toFixedMoneyString(totalBalanceDec),
+      summary: {
+        ...report.summary,
+        savingsRate,
+        incomeCount,
+        expenseCount,
+      },
+      accounts: accounts.map((a) => ({
+        name: a.name,
+        type: a.type,
+        institutionName: a.institutionName,
+        currency: a.currency,
+        currentBalance: a.currentBalance.toString(),
+      })),
+      breakdown: report.breakdown,
+      goals: goals.map((g) => {
+        const suggestion = calculateGoalMonthlySuggestion(
+          g.targetAmount.toString(),
+          g.currentAmount.toString(),
+          g.deadline,
         );
-      }
-
-      doc.moveDown(1);
-      doc.fontSize(13).fillColor('#0F172A').text('Ringkasan Arus Kas', { underline: true });
-      doc.moveDown(0.4);
-      doc.fontSize(11).fillColor('#16A34A').text(`Total Pemasukan : ${formatCurrency(report.summary.income, currency)}`);
-      doc.fillColor('#DC2626').text(`Total Pengeluaran : ${formatCurrency(report.summary.expense, currency)}`);
-      doc.fillColor('#0F172A').text(`Arus Kas Bersih : ${formatCurrency(report.summary.net, currency)}`);
-      doc.text(`Jumlah Transaksi : ${report.summary.transactionCount}`);
-
-      doc.moveDown(1);
-      doc.fontSize(13).text('Ringkasan per Kategori', { underline: true });
-      doc.moveDown(0.4);
-      doc.fontSize(10);
-      if (report.breakdown.length === 0) {
-        doc.fillColor('#64748B').text('Belum ada transaksi pada periode ini.');
-      } else {
-        for (const row of report.breakdown) {
-          doc
-            .fillColor('#0F172A')
-            .text(
-              `• [${row.type}] ${row.name} (${row.count}x): ${formatCurrency(row.total, currency)}`,
-            );
-        }
-      }
-
-      doc.moveDown(1);
-      doc.fontSize(13).fillColor('#0F172A').text('Daftar Transaksi (Maks. 50 Terbaru)', { underline: true });
-      doc.moveDown(0.4);
-      doc.fontSize(9);
-      for (const tx of report.transactions.slice(0, 50)) {
-        const line = `${tx.date.toISOString().slice(0, 10)} | ${tx.type.padEnd(7)} | ${tx.categoryName} | ${tx.merchant ?? tx.note ?? '-'} | ${formatCurrency(tx.amount, tx.currency)}`;
-        doc.fillColor('#1E293B').text(line);
-      }
-
-      doc.end();
+        return {
+          name: g.name,
+          currentAmount: g.currentAmount.toString(),
+          targetAmount: g.targetAmount.toString(),
+          currency: g.currency,
+          progressPercentage: suggestion.progressPercentage,
+          deadline: g.deadline,
+        };
+      }),
+      transactions: report.transactions.map((t) => ({
+        date: t.date,
+        type: t.type,
+        amount: t.amount,
+        currency: t.currency,
+        merchant: t.merchant,
+        note: t.note,
+        accountName: t.accountName,
+        categoryName: t.categoryName,
+      })),
     });
   }
 }
