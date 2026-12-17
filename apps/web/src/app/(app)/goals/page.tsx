@@ -87,7 +87,7 @@ function replaceMonthsInTitle(title: string, months: number): string {
 }
 
 export default function GoalsPage() {
-  const { toast, refreshTick, triggerRefresh } = useAppContext();
+  const { toast, refreshTick, triggerRefresh, displayMoney } = useAppContext();
   const [goals, setGoals] = useState<GoalItem[]>([]);
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
@@ -543,9 +543,9 @@ export default function GoalsPage() {
                           {g.name}
                         </h3>
                         <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-                          {formatCurrency(g.currentAmount, g.currency)}{' '}
+                          {displayMoney(g.currentAmount, g.currency)}{' '}
                           <span className="font-normal text-[var(--text-secondary)]">
-                            / {formatCurrency(g.targetAmount, g.currency)}
+                            / {displayMoney(g.targetAmount, g.currency)}
                           </span>
                         </p>
                       </div>

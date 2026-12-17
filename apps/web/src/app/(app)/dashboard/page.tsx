@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Eye, EyeOff, Search } from 'lucide-react';
 import {
   Bar,
   CartesianGrid,
@@ -175,7 +175,8 @@ function CustomChartTooltip({
 }
 
 export default function DashboardPage() {
-  const { refreshTick, theme, profile, updateProfile } = useAppContext();
+  const { refreshTick, theme, hideBalances, toggleHideBalances, displayMoney, profile, updateProfile } =
+    useAppContext();
   const [data, setData] = useState<DashboardData | null>(() =>
     getCachedDashboard<DashboardData>(),
   );
@@ -404,10 +405,22 @@ export default function DashboardPage() {
             {/* Total Balance Header + 1..12 Month Selector */}
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-medium text-[var(--text-secondary)]">Total Saldo</p>
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-medium text-[var(--text-secondary)]">Total Saldo</p>
+                  <button
+                    type="button"
+                    onClick={toggleHideBalances}
+                    title={hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+                    aria-label={hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+                    className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] hover:text-primary transition-colors"
+                  >
+                    {hideBalances ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                    <span>{hideBalances ? 'Tersembunyi' : 'Sembunyikan'}</span>
+                  </button>
+                </div>
                 <div className="mt-1 flex flex-wrap items-center gap-2.5">
                   <p className="text-3xl sm:text-4xl font-bold tabular-nums tracking-tight">
-                    {formatCurrency(data.totalBalance, data.currency)}
+                    {displayMoney(data.totalBalance, data.currency)}
                   </p>
                   <span
                     className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${
@@ -420,8 +433,9 @@ export default function DashboardPage() {
                 </div>
                 <p className="mt-1 text-xs text-[var(--text-secondary)] tabular-nums">
                   <span className="font-semibold text-[var(--text-primary)]">
-                    {periodNet >= 0 ? '+' : ''}
-                    {formatCurrency(periodNet, data.currency)}
+                    {hideBalances
+                      ? displayMoney(periodNet, data.currency)
+                      : `${periodNet >= 0 ? '+' : ''}${formatCurrency(periodNet, data.currency)}`}
                   </span>{' '}
                   arus kas bersih {periodLabelText}
                 </p>
@@ -596,7 +610,7 @@ export default function DashboardPage() {
               <div>
                 <p className="text-xs font-medium text-[var(--text-secondary)]">Pemasukan</p>
                 <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)]">
-                  {formatCurrency(periodIncome, data.currency)}
+                  {displayMoney(periodIncome, data.currency)}
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-income capitalize">
                   {periodLabelText}
@@ -605,7 +619,7 @@ export default function DashboardPage() {
               <div className="border-l border-[var(--hairline)] pl-4">
                 <p className="text-xs font-medium text-[var(--text-secondary)]">Pengeluaran</p>
                 <p className="mt-1 text-lg sm:text-xl font-bold tabular-nums text-[var(--text-primary)]">
-                  {formatCurrency(periodExpense, data.currency)}
+                  {displayMoney(periodExpense, data.currency)}
                 </p>
                 <p className="mt-0.5 text-[11px] font-medium text-expense capitalize">
                   {periodLabelText}
@@ -661,8 +675,9 @@ export default function DashboardPage() {
                           {formatShortDate(tx.date)}
                         </td>
                         <td className="py-3 px-2 text-right font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]">
-                          {tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}
-                          {formatCurrency(tx.amount, tx.currency)}
+                          {hideBalances
+                            ? displayMoney(tx.amount, tx.currency)
+                            : `${tx.type === 'INCOME' ? '+' : tx.type === 'EXPENSE' ? '-' : ''}${formatCurrency(tx.amount, tx.currency)}`}
                         </td>
                         <td className="py-3 pl-2 text-right">
                           <span
@@ -721,7 +736,7 @@ export default function DashboardPage() {
                     <div className="flex justify-between text-xs sm:text-sm">
                       <span className="font-semibold">{b.category.name}</span>
                       <span className="tabular-nums text-xs text-[var(--text-secondary)]">
-                        {formatCurrency(b.spent, b.currency)} / {formatCurrency(b.limit, b.currency)}
+                        {displayMoney(b.spent, b.currency)} / {displayMoney(b.limit, b.currency)}
                       </span>
                     </div>
                     <div className="ios-gauge-track mt-1.5 h-2 w-full">

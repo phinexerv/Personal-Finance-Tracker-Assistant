@@ -128,6 +128,122 @@ export class FinTrackApiClient {
     return res.data;
   }
 
+  getAuthProviders() {
+    return this.request<{
+      google: boolean;
+      facebook: boolean;
+      emailOtp: boolean;
+      passkey: boolean;
+    }>('/auth/providers', { method: 'GET' }, false).then((r) => r.data);
+  }
+
+  requestEmailOtp(email: string, purpose: 'LOGIN' | 'REGISTER' = 'LOGIN') {
+    return this.request<{
+      sent: boolean;
+      email: string;
+      expiresInSeconds: number;
+      deliveryMode: 'email' | 'preview';
+      previewOtp?: string;
+    }>(
+      '/auth/otp/request',
+      { method: 'POST', body: JSON.stringify({ email, purpose }) },
+      false,
+    ).then((r) => r.data);
+  }
+
+  async verifyEmailOtp(email: string, code: string, deviceName = 'Web Browser (OTP)') {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/otp/verify',
+      { method: 'POST', body: JSON.stringify({ email, code, deviceName }) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
+  async googleLogin(idToken: string, deviceName = 'Google OAuth') {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/google',
+      { method: 'POST', body: JSON.stringify({ idToken, deviceName }) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
+  async facebookLogin(accessToken: string, deviceName = 'Facebook OAuth') {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/facebook',
+      { method: 'POST', body: JSON.stringify({ accessToken, deviceName }) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
+  passkeyRegisterOptions() {
+    return this.request<{
+      challenge: string;
+      challengeToken: string;
+      user: { id: string; email: string; fullName: string };
+    }>('/auth/passkey/register-options', { method: 'POST' }).then((r) => r.data);
+  }
+
+  passkeyRegisterVerify(input: {
+    challengeToken: string;
+    credentialId: string;
+    publicKeySpki: string;
+    clientDataJSON: string;
+    label?: string;
+  }) {
+    return this.request<{ registered: boolean; credentialId: string; label: string }>(
+      '/auth/passkey/register-verify',
+      { method: 'POST', body: JSON.stringify(input) },
+    ).then((r) => r.data);
+  }
+
+  passkeyList() {
+    return this.request<
+      Array<{ id: string; credentialId: string; label: string; createdAt: string }>
+    >('/auth/passkey/list', { method: 'GET' }).then((r) => r.data);
+  }
+
+  passkeyRevoke(id: string) {
+    return this.request<{ revoked: boolean; id: string }>('/auth/passkey/revoke', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
+    }).then((r) => r.data);
+  }
+
+  passkeyLoginOptions(email?: string) {
+    return this.request<{
+      challenge: string;
+      challengeToken: string;
+      allowCredentialIds: string[];
+    }>(
+      '/auth/passkey/login-options',
+      { method: 'POST', body: JSON.stringify({ email }) },
+      false,
+    ).then((r) => r.data);
+  }
+
+  async passkeyLoginVerify(input: {
+    challengeToken: string;
+    credentialId: string;
+    clientDataJSON: string;
+    authenticatorData: string;
+    signature: string;
+    deviceName?: string;
+  }) {
+    const res = await this.request<{ user: Record<string, unknown>; tokens: AuthTokens }>(
+      '/auth/passkey/login-verify',
+      { method: 'POST', body: JSON.stringify(input) },
+      false,
+    );
+    await this.storage.setTokens(res.data.tokens);
+    return res.data;
+  }
+
   async logout() {
     const tokens = await this.storage.getTokens();
     if (tokens?.refreshToken) {

@@ -2,9 +2,14 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Camera, Trash2 } from 'lucide-react';
+import { Camera, Eye, EyeOff, Fingerprint, ShieldCheck, Trash2 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
+import {
+  createBrowserPasskey,
+  isPlatformBiometricAvailable,
+  setStoredBiometricHint,
+} from '@/lib/webauthn';
 import { useAppContext } from '@/components/providers';
 import { Button, Card } from '@/components/ui/primitives';
 
@@ -49,7 +54,15 @@ function getInitials(name: string): string {
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { theme, toggleTheme, toast, triggerRefresh, updateProfile } = useAppContext();
+  const {
+    theme,
+    toggleTheme,
+    hideBalances,
+    toggleHideBalances,
+    toast,
+    triggerRefresh,
+    updateProfile,
+  } = useAppContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -61,7 +74,19 @@ export default function SettingsPage() {
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deletePassword, setDeletePassword] = useState('');
 
+  // Biometric Passkey management state
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [passkeys, setPasskeys] = useState<
+    Array<{ id: string; credentialId: string; label: string; createdAt: string }>
+  >([]);
+  const [enrollingBiometric, setEnrollingBiometric] = useState(false);
+
   useEffect(() => {
+    void isPlatformBiometricAvailable().then(setBiometricSupported);
+    apiClient
+      .passkeyList()
+      .then(setPasskeys)
+      .catch(() => undefined);
     apiClient
       .getSettings()
       .then((res) => {
@@ -74,6 +99,54 @@ export default function SettingsPage() {
       })
       .catch(() => undefined);
   }, []);
+
+  async function handleEnableBiometric() {
+    setEnrollingBiometric(true);
+    try {
+      const options = await apiClient.passkeyRegisterOptions();
+      const created = await createBrowserPasskey({
+        challenge: options.challenge,
+        user: options.user,
+      });
+      await apiClient.passkeyRegisterVerify({
+        challengeToken: options.challengeToken,
+        credentialId: created.credentialId,
+        publicKeySpki: created.publicKeySpki,
+        clientDataJSON: created.clientDataJSON,
+        label: created.label,
+      });
+      setStoredBiometricHint({
+        email: options.user.email,
+        credentialId: created.credentialId,
+        label: created.label,
+        enabledAt: new Date().toISOString(),
+      });
+      const updated = await apiClient.passkeyList();
+      setPasskeys(updated);
+      toast('Login Sidik Jari / Face ID berhasil diaktifkan untuk perangkat ini!', 'success');
+    } catch (err) {
+      toast(
+        err instanceof Error ? err.message : 'Gagal mengaktifkan login biometrik',
+        'error',
+      );
+    } finally {
+      setEnrollingBiometric(false);
+    }
+  }
+
+  async function handleRevokePasskey(id: string) {
+    try {
+      await apiClient.passkeyRevoke(id);
+      const next = passkeys.filter((p) => p.id !== id);
+      setPasskeys(next);
+      if (next.length === 0) {
+        setStoredBiometricHint(null);
+      }
+      toast('Perangkat biometrik berhasil dicabut.', 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal mencabut biometrik', 'error');
+    }
+  }
 
   async function handleAvatarSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -286,6 +359,98 @@ export default function SettingsPage() {
             {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
           </Button>
         </form>
+      </Card>
+
+      <Card className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="ios-title text-base flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              Privasi Saldo &amp; Login Biometrik
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Sembunyikan angka saldo di tempat umum atau aktifkan masuk cepat memakai Sidik Jari /
+              Face ID / Windows Hello.
+            </p>
+          </div>
+        </div>
+
+        {/* Hide Balance Privacy Toggle */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--hairline)] bg-surface-muted/45 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="ios-glass-pill flex h-9 w-9 items-center justify-center rounded-full text-primary">
+              {hideBalances ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </span>
+            <div>
+              <p className="text-sm font-semibold">Mode Sembunyikan Saldo</p>
+              <p className="text-xs text-[var(--text-secondary)]">
+                {hideBalances
+                  ? 'Aktif — semua saldo & nominal ditampilkan sebagai Rp. •••••••'
+                  : 'Nonaktif — saldo tampil normal'}
+              </p>
+            </div>
+          </div>
+          <Button type="button" variant="secondary" size="sm" onClick={toggleHideBalances}>
+            {hideBalances ? 'Tampilkan Saldo' : 'Sembunyikan Saldo'}
+          </Button>
+        </div>
+
+        {/* Biometric Passkey Enrollment */}
+        <div className="space-y-3 rounded-2xl border border-[var(--hairline)] bg-surface-muted/45 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="ios-glass-pill flex h-9 w-9 items-center justify-center rounded-full text-primary">
+                <Fingerprint className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold">Login Biometrik (Sidik Jari / Face ID)</p>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {biometricSupported
+                    ? 'Perangkat ini mendukung WebAuthn Passkey biometrik.'
+                    : 'Gunakan browser Chrome/Safari/Edge di perangkat dengan sensor sidik jari atau Face ID.'}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="indigo"
+              size="sm"
+              disabled={!biometricSupported || enrollingBiometric}
+              onClick={() => void handleEnableBiometric()}
+            >
+              <Fingerprint className="h-3.5 w-3.5" />
+              {enrollingBiometric ? 'Mendaftarkan...' : 'Aktifkan Sidik Jari / Face ID'}
+            </Button>
+          </div>
+
+          {passkeys.length > 0 && (
+            <div className="space-y-2 border-t border-[var(--hairline)] pt-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                Perangkat Biometrik Terdaftar ({passkeys.length})
+              </p>
+              {passkeys.map((pk) => (
+                <div
+                  key={pk.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-background/60 px-3 py-2 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-[var(--text-primary)]">{pk.label}</p>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Terdaftar {pk.createdAt.slice(0, 10)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleRevokePasskey(pk.id)}
+                    className="rounded-full px-2.5 py-1 text-[11px] font-semibold text-expense hover:bg-expense/10"
+                  >
+                    Cabut
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Card>
 
       <Card className="space-y-3">

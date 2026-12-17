@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
@@ -476,6 +478,590 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'User tidak ditemukan' });
     }
     return this.sanitizeUser(user);
+  }
+
+  getAuthProvidersStatus() {
+    const env = getEnv();
+    return {
+      google: Boolean(env.GOOGLE_CLIENT_ID),
+      facebook: Boolean(env.FACEBOOK_APP_ID),
+      emailOtp: Boolean(env.RESEND_API_KEY),
+      passkey: true,
+    };
+  }
+
+  // =========================================================
+  // EMAIL 6-DIGIT OTP VERIFICATION & PASSWORDLESS LOGIN
+  // =========================================================
+  async requestEmailOtp(
+    input: { email: string; purpose?: 'LOGIN' | 'REGISTER' },
+    meta: RequestMeta = {},
+  ) {
+    const email = input.email.trim().toLowerCase();
+    const purpose = input.purpose ?? 'LOGIN';
+
+    const user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
+    });
+    if (!user) {
+      throw new NotFoundException({
+        code: 'ACCOUNT_NOT_FOUND',
+        message: 'Email belum terdaftar. Silakan daftar akun terlebih dahulu.',
+      });
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const tokenHash = sha256(`OTP:${user.id}:${code}`);
+
+    // Invalidate prior unused OTP / email verification tokens for this user
+    await this.prisma.verificationToken.updateMany({
+      where: { userId: user.id, type: 'EMAIL_VERIFY', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    await this.prisma.verificationToken.create({
+      data: {
+        userId: user.id,
+        type: 'EMAIL_VERIFY',
+        tokenHash,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      },
+    });
+
+    const deliveryMode = await this.mail.sendOtpEmail(user.email, code, purpose);
+    await this.audit.log({
+      userId: user.id,
+      action: 'AUTH_OTP_REQUEST',
+      entityType: 'user',
+      entityId: user.id,
+      ...meta,
+    });
+
+    return {
+      sent: true,
+      email: user.email,
+      expiresInSeconds: 600,
+      deliveryMode,
+      ...(deliveryMode === 'preview' ? { previewOtp: code } : {}),
+    };
+  }
+
+  async verifyEmailOtp(
+    input: { email: string; code: string; deviceName?: string },
+    meta: RequestMeta = {},
+  ) {
+    const email = input.email.trim().toLowerCase();
+    const code = input.code.replace(/\D/g, '').trim();
+    if (code.length !== 6) {
+      throw new BadRequestException({
+        code: 'INVALID_OTP_FORMAT',
+        message: 'Kode OTP harus terdiri dari 6 digit angka.',
+      });
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
+    });
+    if (!user) {
+      throw new UnauthorizedException({
+        code: 'INVALID_OTP',
+        message: 'Kode OTP tidak valid atau sudah kedaluwarsa.',
+      });
+    }
+
+    const record = await this.prisma.verificationToken.findFirst({
+      where: {
+        userId: user.id,
+        type: 'EMAIL_VERIFY',
+        tokenHash: sha256(`OTP:${user.id}:${code}`),
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+    });
+
+    if (!record) {
+      throw new UnauthorizedException({
+        code: 'INVALID_OTP',
+        message: 'Kode OTP salah atau sudah kedaluwarsa. Minta kode baru.',
+      });
+    }
+
+    const [updatedUser] = await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+      }),
+      this.prisma.verificationToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    const tokens = await this.issueTokens(updatedUser, input.deviceName ?? 'Email OTP', meta);
+    await this.audit.log({
+      userId: updatedUser.id,
+      action: 'AUTH_OTP_LOGIN',
+      entityType: 'user',
+      entityId: updatedUser.id,
+      ...meta,
+    });
+
+    return {
+      user: this.sanitizeUser(updatedUser),
+      tokens,
+    };
+  }
+
+  // =========================================================
+  // FACEBOOK OAUTH LOGIN
+  // =========================================================
+  async facebookLogin(
+    input: { accessToken: string; deviceName?: string },
+    meta: RequestMeta = {},
+  ) {
+    const env = getEnv();
+    if (!env.FACEBOOK_APP_ID) {
+      throw new BadRequestException({
+        code: 'FACEBOOK_AUTH_DISABLED',
+        message: 'OAuth Facebook belum dikonfigurasi pada server.',
+      });
+    }
+
+    let fbUser: {
+      id?: string;
+      name?: string;
+      email?: string;
+      picture?: { data?: { url?: string } };
+    };
+    try {
+      const params = new URLSearchParams({
+        fields: 'id,name,email,picture.type(large)',
+        access_token: input.accessToken,
+      });
+      if (env.FACEBOOK_APP_SECRET) {
+        const proof = crypto
+          .createHmac('sha256', env.FACEBOOK_APP_SECRET)
+          .update(input.accessToken)
+          .digest('hex');
+        params.set('appsecret_proof', proof);
+      }
+      const res = await fetch(`https://graph.facebook.com/v20.0/me?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error(`FB Graph ${res.status}`);
+      }
+      fbUser = (await res.json()) as typeof fbUser;
+    } catch {
+      throw new UnauthorizedException({
+        code: 'INVALID_FACEBOOK_TOKEN',
+        message: 'Token Facebook tidak valid atau sudah kedaluwarsa.',
+      });
+    }
+
+    if (!fbUser.id || !fbUser.email) {
+      throw new UnauthorizedException({
+        code: 'INCOMPLETE_FACEBOOK_PROFILE',
+        message: 'Akun Facebook tidak membagikan alamat email yang valid.',
+      });
+    }
+
+    const email = fbUser.email.toLowerCase();
+    const avatarUrl = fbUser.picture?.data?.url ?? null;
+
+    let user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
+    });
+
+    if (!user) {
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email,
+            fullName: fbUser.name?.trim() || email.split('@')[0],
+            avatarUrl,
+            authProvider: 'LOCAL',
+            emailVerifiedAt: new Date(),
+            defaultCurrency: 'IDR',
+          },
+        });
+        await tx.category.createMany({
+          data: DEFAULT_CATEGORIES.map((cat) => ({
+            userId: created.id,
+            name: cat.name,
+            type: cat.type,
+            icon: cat.icon,
+            color: cat.color,
+            sortOrder: cat.sortOrder,
+            isSystem: true,
+          })),
+        });
+        await tx.account.create({
+          data: {
+            userId: created.id,
+            name: 'Dompet Tunai',
+            type: 'CASH',
+            currency: 'IDR',
+            initialBalance: '0.00',
+            currentBalance: '0.00',
+            color: '#0F766E',
+            icon: 'banknote',
+          },
+        });
+        return created;
+      });
+    } else if (!user.avatarUrl && avatarUrl) {
+      user = await this.prisma.user.update({
+        where: { id: user.id },
+        data: { avatarUrl, emailVerifiedAt: user.emailVerifiedAt ?? new Date() },
+      });
+    }
+
+    const tokens = await this.issueTokens(user, input.deviceName ?? 'Facebook OAuth', meta);
+    await this.audit.log({
+      userId: user.id,
+      action: 'AUTH_FACEBOOK_LOGIN',
+      entityType: 'user',
+      entityId: user.id,
+      ...meta,
+    });
+
+    return {
+      user: this.sanitizeUser(user),
+      tokens,
+    };
+  }
+
+  // =========================================================
+  // WEBAUTHN PASSKEY (BIOMETRIC FINGERPRINT / FACE ID)
+  // =========================================================
+  private signChallengeToken(payload: Record<string, unknown>): string {
+    return jwt.sign(payload, getEnv().JWT_ACCESS_SECRET, { expiresIn: '5m' });
+  }
+
+  private verifyChallengeToken<T>(token: string, expectedKind: string): T {
+    try {
+      const decoded = jwt.verify(token, getEnv().JWT_ACCESS_SECRET) as Record<string, unknown>;
+      if (decoded.kind !== expectedKind) {
+        throw new Error('Invalid challenge kind');
+      }
+      return decoded as T;
+    } catch {
+      throw new UnauthorizedException({
+        code: 'INVALID_PASSKEY_CHALLENGE',
+        message: 'Sesi verifikasi biometrik kedaluwarsa. Silakan coba lagi.',
+      });
+    }
+  }
+
+  async createPasskeyRegisterOptions(userId: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
+      select: { id: true, email: true, fullName: true },
+    });
+    if (!user) {
+      throw new UnauthorizedException({ code: 'UNAUTHORIZED', message: 'User tidak ditemukan' });
+    }
+
+    const challenge = crypto.randomBytes(32).toString('base64url');
+    const challengeToken = this.signChallengeToken({
+      kind: 'passkey_reg',
+      userId: user.id,
+      challenge,
+    });
+
+    return {
+      challenge,
+      challengeToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        fullName: user.fullName,
+      },
+    };
+  }
+
+  async verifyPasskeyRegistration(
+    userId: string,
+    input: {
+      challengeToken: string;
+      credentialId: string;
+      publicKeySpki: string;
+      clientDataJSON: string;
+      label?: string;
+    },
+    meta: RequestMeta = {},
+  ) {
+    const tokenPayload = this.verifyChallengeToken<{ userId: string; challenge: string }>(
+      input.challengeToken,
+      'passkey_reg',
+    );
+    if (tokenPayload.userId !== userId) {
+      throw new UnauthorizedException({
+        code: 'INVALID_PASSKEY_USER',
+        message: 'Sesi pendaftaran biometrik tidak cocok.',
+      });
+    }
+
+    let clientData: { type?: string; challenge?: string; origin?: string };
+    try {
+      clientData = JSON.parse(
+        Buffer.from(input.clientDataJSON, 'base64url').toString('utf8'),
+      ) as typeof clientData;
+    } catch {
+      throw new BadRequestException({
+        code: 'INVALID_CLIENT_DATA',
+        message: 'Data autentikator biometrik tidak valid.',
+      });
+    }
+
+    if (clientData.type !== 'webauthn.create' || clientData.challenge !== tokenPayload.challenge) {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_CHALLENGE_MISMATCH',
+        message: 'Verifikasi challenge biometrik gagal.',
+      });
+    }
+
+    // Validate SPKI public key format (ES256 / ECDSA)
+    try {
+      crypto.createPublicKey({
+        key: Buffer.from(input.publicKeySpki, 'base64'),
+        format: 'der',
+        type: 'spki',
+      });
+    } catch {
+      throw new BadRequestException({
+        code: 'UNSUPPORTED_PASSKEY_ALGORITHM',
+        message: 'Format kunci publik biometrik tidak didukung browser ini.',
+      });
+    }
+
+    const credHash = sha256(`PASSKEY:${input.credentialId}`);
+    const label = (input.label?.trim() || 'Perangkat Biometrik').slice(0, 60);
+    const storedMeta = JSON.stringify({
+      kind: 'PASSKEY_V1',
+      credentialId: input.credentialId,
+      publicKeySpki: input.publicKeySpki,
+      label,
+      origin: clientData.origin ?? '',
+      createdAt: new Date().toISOString(),
+    });
+
+    await this.prisma.refreshToken.upsert({
+      where: { tokenHash: credHash },
+      update: {
+        userId,
+        deviceName: `PASSKEY::${label}`.slice(0, 120),
+        userAgent: storedMeta,
+        ipAddress: meta.ipAddress,
+        revokedAt: null,
+        expiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
+      },
+      create: {
+        userId,
+        tokenHash: credHash,
+        deviceName: `PASSKEY::${label}`.slice(0, 120),
+        userAgent: storedMeta,
+        ipAddress: meta.ipAddress,
+        expiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    await this.audit.log({
+      userId,
+      action: 'AUTH_PASSKEY_REGISTERED',
+      entityType: 'user',
+      entityId: userId,
+      ...meta,
+    });
+
+    return {
+      registered: true,
+      credentialId: input.credentialId,
+      label,
+    };
+  }
+
+  async listPasskeys(userId: string) {
+    const rows = await this.prisma.refreshToken.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        deviceName: { startsWith: 'PASSKEY::' },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return rows
+      .map((r) => {
+        try {
+          const parsed = JSON.parse(r.userAgent ?? '{}') as {
+            kind?: string;
+            credentialId?: string;
+            label?: string;
+            createdAt?: string;
+          };
+          if (parsed.kind !== 'PASSKEY_V1' || !parsed.credentialId) return null;
+          return {
+            id: r.id,
+            credentialId: parsed.credentialId,
+            label: parsed.label ?? 'Perangkat Biometrik',
+            createdAt: parsed.createdAt ?? r.createdAt.toISOString(),
+          };
+        } catch {
+          return null;
+        }
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+  }
+
+  async revokePasskey(userId: string, passkeyId: string) {
+    await this.prisma.refreshToken.updateMany({
+      where: {
+        id: passkeyId,
+        userId,
+        deviceName: { startsWith: 'PASSKEY::' },
+      },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: true, id: passkeyId };
+  }
+
+  async createPasskeyLoginOptions(email?: string) {
+    const challenge = crypto.randomBytes(32).toString('base64url');
+    const challengeToken = this.signChallengeToken({
+      kind: 'passkey_auth',
+      challenge,
+    });
+
+    let allowCredentialIds: string[] = [];
+    if (email?.trim()) {
+      const user = await this.prisma.user.findFirst({
+        where: { email: email.trim().toLowerCase(), deletedAt: null },
+        select: { id: true },
+      });
+      if (user) {
+        const list = await this.listPasskeys(user.id);
+        allowCredentialIds = list.map((p) => p.credentialId);
+      }
+    }
+
+    return {
+      challenge,
+      challengeToken,
+      allowCredentialIds,
+    };
+  }
+
+  async verifyPasskeyLogin(
+    input: {
+      challengeToken: string;
+      credentialId: string;
+      clientDataJSON: string;
+      authenticatorData: string;
+      signature: string;
+      deviceName?: string;
+    },
+    meta: RequestMeta = {},
+  ) {
+    const tokenPayload = this.verifyChallengeToken<{ challenge: string }>(
+      input.challengeToken,
+      'passkey_auth',
+    );
+
+    const clientDataBuf = Buffer.from(input.clientDataJSON, 'base64url');
+    let clientData: { type?: string; challenge?: string };
+    try {
+      clientData = JSON.parse(clientDataBuf.toString('utf8')) as typeof clientData;
+    } catch {
+      throw new BadRequestException({
+        code: 'INVALID_CLIENT_DATA',
+        message: 'Data autentikator tidak valid.',
+      });
+    }
+
+    if (clientData.type !== 'webauthn.get' || clientData.challenge !== tokenPayload.challenge) {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_CHALLENGE_MISMATCH',
+        message: 'Verifikasi challenge biometrik gagal.',
+      });
+    }
+
+    const record = await this.prisma.refreshToken.findFirst({
+      where: {
+        tokenHash: sha256(`PASSKEY:${input.credentialId}`),
+        revokedAt: null,
+        deviceName: { startsWith: 'PASSKEY::' },
+      },
+      include: { user: true },
+    });
+
+    if (!record || !record.user || record.user.deletedAt) {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_NOT_FOUND',
+        message: 'Sidik jari / Passkey tidak terdaftar atau sudah dicabut.',
+      });
+    }
+
+    let parsed: { kind?: string; publicKeySpki?: string };
+    try {
+      parsed = JSON.parse(record.userAgent ?? '{}') as typeof parsed;
+    } catch {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_CORRUPT',
+        message: 'Data kunci biometrik rusak. Silakan daftarkan ulang di Pengaturan.',
+      });
+    }
+
+    if (parsed.kind !== 'PASSKEY_V1' || !parsed.publicKeySpki) {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_INVALID',
+        message: 'Kredensial biometrik tidak valid.',
+      });
+    }
+
+    const authDataBuf = Buffer.from(input.authenticatorData, 'base64url');
+    const signatureBuf = Buffer.from(input.signature, 'base64url');
+
+    // WebAuthn spec: authenticatorData must be >= 37 bytes and have UP (bit 0) flag set
+    if (authDataBuf.length < 37 || (authDataBuf[32] & 0x01) === 0) {
+      throw new UnauthorizedException({
+        code: 'PASSKEY_USER_NOT_PRESENT',
+        message: 'Verifikasi kehadiran biometrik gagal.',
+      });
+    }
+
+    const clientDataHash = crypto.createHash('sha256').update(clientDataBuf).digest();
+    const signedPayload = Buffer.concat([authDataBuf, clientDataHash]);
+    const publicKeyObj = crypto.createPublicKey({
+      key: Buffer.from(parsed.publicKeySpki, 'base64'),
+      format: 'der',
+      type: 'spki',
+    });
+
+    const isValid = crypto.verify('sha256', signedPayload, publicKeyObj, signatureBuf);
+    if (!isValid) {
+      throw new UnauthorizedException({
+        code: 'INVALID_PASSKEY_SIGNATURE',
+        message: 'Tanda tangan biometrik tidak valid.',
+      });
+    }
+
+    const tokens = await this.issueTokens(
+      record.user,
+      input.deviceName ?? 'Biometrik Passkey',
+      meta,
+    );
+    await this.audit.log({
+      userId: record.user.id,
+      action: 'AUTH_PASSKEY_LOGIN',
+      entityType: 'user',
+      entityId: record.user.id,
+      ...meta,
+    });
+
+    return {
+      user: this.sanitizeUser(record.user),
+      tokens,
+    };
   }
 
   private async issueTokens(

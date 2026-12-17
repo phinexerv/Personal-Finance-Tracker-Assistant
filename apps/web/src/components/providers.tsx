@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { formatCurrency } from '@fintrack/shared';
 import {
   getCachedProfile,
   invalidateDashboardCache,
@@ -17,6 +18,9 @@ interface ToastItem {
 interface AppContextValue {
   theme: 'light' | 'dark';
   toggleTheme: () => void;
+  hideBalances: boolean;
+  toggleHideBalances: () => void;
+  displayMoney: (amount: string | number, currency?: string) => string;
   toast: (title: string, variant?: ToastItem['variant']) => void;
   refreshTick: number;
   triggerRefresh: () => void;
@@ -28,6 +32,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [hideBalances, setHideBalances] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [refreshTick, setRefreshTick] = useState(0);
   const [profile, setProfileState] = useState<CachedUserProfile | null>(null);
@@ -41,11 +46,38 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       .querySelectorAll('meta[name="theme-color"]')
       .forEach((m) => m.setAttribute('content', initial === 'dark' ? '#070912' : '#F1F3F9'));
 
+    const savedPrivacy = window.localStorage.getItem('fintrack_hide_balances_v1');
+    if (savedPrivacy === '1') {
+      setHideBalances(true);
+    }
+
     const cached = getCachedProfile();
     if (cached) {
       setProfileState(cached);
     }
   }, []);
+
+  const toggleHideBalances = useCallback(() => {
+    setHideBalances((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('fintrack_hide_balances_v1', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const displayMoney = useCallback(
+    (amount: string | number, currency: string = 'IDR') => {
+      if (hideBalances) {
+        return currency.toUpperCase() === 'IDR' ? 'Rp. •••••••' : `${currency.toUpperCase()} •••••`;
+      }
+      return formatCurrency(amount, currency);
+    },
+    [hideBalances],
+  );
 
   const updateProfile = useCallback((next: CachedUserProfile | null) => {
     setProfileState(next);
@@ -82,6 +114,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       value={{
         theme,
         toggleTheme,
+        hideBalances,
+        toggleHideBalances,
+        displayMoney,
         toast,
         refreshTick,
         triggerRefresh,

@@ -8,6 +8,8 @@ import {
   BarChart3,
   Calculator,
   CalendarClock,
+  Eye,
+  EyeOff,
   Globe,
   Home,
   Layers,
@@ -63,7 +65,8 @@ function getInitials(name: string): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme, refreshTick, profile, updateProfile } = useAppContext();
+  const { theme, toggleTheme, hideBalances, toggleHideBalances, refreshTick, profile, updateProfile } =
+    useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [introPhase, setIntroPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
@@ -164,18 +167,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </div>
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Ubah tema terang/gelap"
-            className="ios-glass-pill shrink-0 rounded-full p-2 text-[var(--text-primary)] hover:scale-105 transition-transform"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-300" />
-            ) : (
-              <Moon className="h-4 w-4 text-[#0B0D14]" />
-            )}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleHideBalances}
+              title={hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+              aria-label={hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+              className={`ios-glass-pill shrink-0 rounded-full p-2 hover:scale-105 transition-transform ${
+                hideBalances ? 'text-primary border-primary/45' : 'text-[var(--text-primary)]'
+              }`}
+            >
+              {hideBalances ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Ubah tema terang/gelap"
+              className="ios-glass-pill shrink-0 rounded-full p-2 text-[var(--text-primary)] hover:scale-105 transition-transform"
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-300" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0B0D14]" />
+              )}
+            </button>
+          </div>
         </div>
 
         <button
@@ -237,6 +253,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="ios-title truncate text-sm">{displayName}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleHideBalances}
+            aria-label={hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+            className={`ios-glass-pill rounded-full p-2 transition-colors ${
+              hideBalances ? 'text-primary border-primary/45' : 'text-[var(--text-primary)]'
+            }`}
+          >
+            {hideBalances ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
           <Link
             href="/calculators"
             aria-label="Kalkulator Keuangan"

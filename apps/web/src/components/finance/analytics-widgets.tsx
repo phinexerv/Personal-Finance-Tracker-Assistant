@@ -4,6 +4,7 @@ import React, { useId } from 'react';
 import Link from 'next/link';
 import { ChevronRight, PieChart, PiggyBank } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
+import { useAppContext } from '@/components/providers';
 import { Card } from '@/components/ui/primitives';
 
 export function computeFinancialScore(savingsRate: number, exceededBudgets: number): number {
@@ -28,6 +29,7 @@ export function FinancialScoreCard({
   score: number;
   deltaPercent: number;
 }) {
+  const { displayMoney } = useAppContext();
   const uid = useId().replace(/:/g, '');
   const clamped = Math.max(5, Math.min(100, score));
   const radius = 104;
@@ -163,6 +165,7 @@ export function MonthlyExpensesCard({
   categories: Array<{ name: string; amount: string; percentage: number; color: string }>;
   currency: string;
 }) {
+  const { displayMoney } = useAppContext();
   const top3 = categories.slice(0, 3);
   const barStyles = [
     'bg-gradient-to-r from-[#0A0F4D] via-[#2528D0] to-[#7C3AED]',
@@ -200,7 +203,7 @@ export function MonthlyExpensesCard({
                   </span>
                 </div>
                 <p className="mt-0.5 truncate text-xs font-semibold text-[var(--text-secondary)] tabular-nums">
-                  {formatCurrency(cat.amount, currency)}
+                  {displayMoney(cat.amount, currency)}
                 </p>
                 <div
                   className={`mt-2.5 w-full rounded-2xl transition-all duration-500 ${barStyles[idx] ?? barStyles[2]}`}
@@ -232,6 +235,7 @@ export function GoalsConcentricCard({
   }>;
   currency?: string;
 }) {
+  const { displayMoney } = useAppContext();
   const uid = useId().replace(/:/g, '');
   const totalCurrent = goals.reduce((sum, g) => sum + Number(g.currentAmount || 0), 0);
   const totalTarget = goals.reduce((sum, g) => sum + Number(g.targetAmount || 0), 0);
@@ -358,10 +362,10 @@ export function GoalsConcentricCard({
           {primaryGoal && (
             <div className="ios-glass-strong absolute -bottom-1 right-0 rounded-2xl px-3 py-1.5 text-center shadow-lg">
               <p className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
-                {formatCurrency(primaryGoal.currentAmount, primaryGoal.currency)}
+                {displayMoney(primaryGoal.currentAmount, primaryGoal.currency)}
               </p>
               <p className="text-[10px] tabular-nums text-[var(--text-secondary)]">
-                / {formatCurrency(primaryGoal.targetAmount, primaryGoal.currency)}
+                / {displayMoney(primaryGoal.targetAmount, primaryGoal.currency)}
               </p>
             </div>
           )}
@@ -376,10 +380,10 @@ export function GoalsConcentricCard({
             Total Tabungan Target
           </p>
           <p className="mt-1 text-xl font-bold tabular-nums text-[var(--text-primary)]">
-            {formatCurrency(totalCurrent, currency)}
+            {displayMoney(totalCurrent, currency)}
           </p>
           <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-            Target total {formatCurrency(totalTarget, currency)}
+            Target total {displayMoney(totalTarget, currency)}
           </p>
         </div>
         <span className="inline-flex items-center rounded-full bg-income px-2.5 py-1 text-xs font-bold text-white">

@@ -50,7 +50,7 @@ const DEFAULT_TYPE_ICON: Record<WalletAccountType, string> = {
 };
 
 export default function WalletsPage() {
-  const { toast, refreshTick, triggerRefresh } = useAppContext();
+  const { toast, refreshTick, triggerRefresh, displayMoney } = useAppContext();
   const addFormRef = useRef<HTMLDivElement>(null);
   const [wallets, setWallets] = useState<WalletItem[]>([]);
   const [selectedInstitution, setSelectedInstitution] = useState<IndonesianInstitution | null>(
@@ -418,7 +418,7 @@ export default function WalletsPage() {
                       className="group relative mt-3 flex items-center gap-2 text-left"
                     >
                       <span className="text-2xl font-bold tabular-nums tracking-tight group-hover:text-primary transition-colors">
-                        {formatCurrency(w.currentBalance, w.currency)}
+                        {displayMoney(w.currentBalance, w.currency)}
                       </span>
                       <Pencil className="h-3.5 w-3.5 text-[var(--text-secondary)] opacity-0 group-hover:opacity-100 transition-opacity" />
                     </button>

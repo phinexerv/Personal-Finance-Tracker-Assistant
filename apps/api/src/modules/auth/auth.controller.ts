@@ -57,6 +57,115 @@ export class AuthController {
   }
 
   @Public()
+  @Post('facebook')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Login atau daftar dengan Facebook OAuth access token' })
+  facebookLogin(
+    @Body() body: { accessToken: string; deviceName?: string },
+    @Req() req: Request,
+  ) {
+    return this.authService.facebookLogin(body, this.extractMeta(req));
+  }
+
+  @Public()
+  @Get('providers')
+  @ApiOperation({ summary: 'Status ketersediaan provider login (Google, Facebook, OTP, Biometrik)' })
+  providersStatus() {
+    return this.authService.getAuthProvidersStatus();
+  }
+
+  @Public()
+  @Post('otp/request')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Kirim kode OTP 6 digit ke email pengguna' })
+  requestOtp(
+    @Body() body: { email: string; purpose?: 'LOGIN' | 'REGISTER' },
+    @Req() req: Request,
+  ) {
+    return this.authService.requestEmailOtp(body, this.extractMeta(req));
+  }
+
+  @Public()
+  @Post('otp/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verifikasi kode OTP 6 digit dan terbitkan sesi login' })
+  verifyOtp(
+    @Body() body: { email: string; code: string; deviceName?: string },
+    @Req() req: Request,
+  ) {
+    return this.authService.verifyEmailOtp(body, this.extractMeta(req));
+  }
+
+  @Post('passkey/register-options')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Buat challenge pendaftaran biometrik WebAuthn Passkey' })
+  passkeyRegisterOptions(@CurrentUser('id') userId: string) {
+    return this.authService.createPasskeyRegisterOptions(userId);
+  }
+
+  @Post('passkey/register-verify')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verifikasi dan simpan Passkey biometrik perangkat' })
+  passkeyRegisterVerify(
+    @CurrentUser('id') userId: string,
+    @Body()
+    body: {
+      challengeToken: string;
+      credentialId: string;
+      publicKeySpki: string;
+      clientDataJSON: string;
+      label?: string;
+    },
+    @Req() req: Request,
+  ) {
+    return this.authService.verifyPasskeyRegistration(userId, body, this.extractMeta(req));
+  }
+
+  @Get('passkey/list')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Daftar perangkat biometrik terdaftar milik pengguna' })
+  passkeyList(@CurrentUser('id') userId: string) {
+    return this.authService.listPasskeys(userId);
+  }
+
+  @Post('passkey/revoke')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cabut / hapus perangkat biometrik terdaftar' })
+  passkeyRevoke(@CurrentUser('id') userId: string, @Body() body: { id: string }) {
+    return this.authService.revokePasskey(userId, body.id);
+  }
+
+  @Public()
+  @Post('passkey/login-options')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Buat challenge login biometrik WebAuthn Passkey' })
+  passkeyLoginOptions(@Body() body: { email?: string }) {
+    return this.authService.createPasskeyLoginOptions(body?.email);
+  }
+
+  @Public()
+  @Post('passkey/login-verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verifikasi tanda tangan biometrik dan login' })
+  passkeyLoginVerify(
+    @Body()
+    body: {
+      challengeToken: string;
+      credentialId: string;
+      clientDataJSON: string;
+      authenticatorData: string;
+      signature: string;
+      deviceName?: string;
+    },
+    @Req() req: Request,
+  ) {
+    return this.authService.verifyPasskeyLogin(body, this.extractMeta(req));
+  }
+
+  @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotasi refresh token untuk memperoleh access token baru' })
