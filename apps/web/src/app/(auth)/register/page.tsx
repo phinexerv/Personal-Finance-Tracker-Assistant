@@ -52,7 +52,7 @@ export default function RegisterPage() {
             <BrandLogo size="lg" />
           </div>
           <p className="text-xs font-semibold text-primary">Buat Akun Baru</p>
-          <h1 className="ios-title text-2xl mt-1">Daftar FinTrack</h1>
+          <h1 className="ios-title text-2xl mt-1">Daftar Finance Fleur</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Mulai catat keuangan dalam hitungan detik
           </p>

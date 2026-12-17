@@ -3,7 +3,7 @@ import { AppProviders } from '@/components/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FinTrack — Personal Finance Tracker',
+  title: 'Finance Fleur — Personal Finance Tracker',
   description:
     'Catat pemasukan dan pengeluaran, kelola rekening bank & e-wallet, atur anggaran, dan pantau target tabungan Anda.',
   manifest: '/manifest.json',

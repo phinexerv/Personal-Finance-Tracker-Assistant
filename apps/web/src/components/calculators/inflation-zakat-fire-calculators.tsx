@@ -642,7 +642,7 @@ export function FireCalculator() {
               className="!bg-white !text-[#0B0D14] hover:!bg-white/90"
             >
               <Target className="h-3.5 w-3.5" />
-              {savingGoal ? 'Menyimpan...' : 'Tautkan ke Target FinTrack'}
+              {savingGoal ? 'Menyimpan...' : 'Tautkan ke Target Finance Fleur'}
             </Button>
           </div>
         </Card>

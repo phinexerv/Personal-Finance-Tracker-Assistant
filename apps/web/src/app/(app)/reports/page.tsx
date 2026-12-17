@@ -70,7 +70,7 @@ export default function ReportsPage() {
       const blob = await res.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `fintrack-laporan.${format}`;
+      a.download = `finance-fleur-laporan.${format}`;
       a.click();
       URL.revokeObjectURL(a.href);
       toast(`Laporan ${format.toUpperCase()} berhasil diunduh`, 'success');

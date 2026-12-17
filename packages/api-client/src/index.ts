@@ -256,6 +256,22 @@ export class FinTrackApiClient {
     }).then((r) => r.data);
   }
 
+  updateGoal(
+    goalId: string,
+    input: Partial<CreateGoalInput> & { status?: 'ACTIVE' | 'COMPLETED' | 'PAUSED' | 'CANCELLED' },
+  ) {
+    return this.request<Record<string, unknown>>(`/goals/${goalId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteGoal(goalId: string) {
+    return this.request<{ deleted: boolean; id: string }>(`/goals/${goalId}`, {
+      method: 'DELETE',
+    }).then((r) => r.data);
+  }
+
   addGoalContribution(goalId: string, input: CreateGoalContributionInput) {
     return this.request<Record<string, unknown>>(`/goals/${goalId}/contributions`, {
       method: 'POST',

@@ -64,7 +64,7 @@ export const CALCULATOR_CATALOG: CalculatorMeta[] = [
       'Target 3x / 6x / 12x Pengeluaran',
       'Saran Alokasi Likuid',
       'Simulasi Waktu Menabung',
-      'Tautkan ke Target FinTrack',
+      'Tautkan ke Target Finance Fleur',
     ],
     accentBg: 'from-indigo-500/16 via-blue-500/6 to-transparent',
     badgeClass:
@@ -140,7 +140,7 @@ export const CALCULATOR_CATALOG: CalculatorMeta[] = [
     category: 'investasi',
     description:
       'Hitung angka kebebasan finansial (FIRE Number) dengan aturan 4% withdrawal, estimasi usia pensiun dini, serta perbandingan Lean, Regular, dan Fat FIRE.',
-    features: ['4% Safe Withdrawal Rule', 'Proyeksi Usia Pensiun', 'Tautkan ke Target FinTrack'],
+    features: ['4% Safe Withdrawal Rule', 'Proyeksi Usia Pensiun', 'Tautkan ke Target Finance Fleur'],
     accentBg: 'from-amber-500/16 via-orange-500/6 to-transparent',
     badgeClass:
       'border-orange-400/40 bg-orange-500/12 text-orange-700 dark:text-orange-300',

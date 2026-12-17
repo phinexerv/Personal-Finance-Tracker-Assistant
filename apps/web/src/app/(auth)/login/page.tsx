@@ -36,7 +36,7 @@ export default function LoginPage() {
       } catch {
         // ignore storage errors
       }
-      toast('Selamat datang kembali di FinTrack!', 'success');
+      toast('Selamat datang kembali di Finance Fleur!', 'success');
       router.replace('/dashboard');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Login gagal', 'error');
@@ -64,7 +64,7 @@ export default function LoginPage() {
           <p className="text-xs font-semibold text-primary">
             Personal Finance Assistant
           </p>
-          <h1 className="ios-title text-2xl mt-1">Masuk ke FinTrack</h1>
+          <h1 className="ios-title text-2xl mt-1">Masuk ke Finance Fleur</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Kelola rekening bank, e-wallet, anggaran & target tabungan Anda
           </p>

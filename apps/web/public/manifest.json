@@ -1,6 +1,6 @@
 {
-  "name": "FinTrack",
-  "short_name": "FinTrack",
+  "name": "Finance Fleur",
+  "short_name": "Finance Fleur",
   "description": "Personal Finance Tracker untuk mengelola rekening bank, e-wallet, langganan, anggaran, dan target tabungan.",
   "start_url": "/dashboard",
   "display": "standalone",

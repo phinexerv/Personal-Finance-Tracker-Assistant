@@ -75,19 +75,31 @@ export class GoalsService {
       throw new NotFoundException({ code: 'GOAL_NOT_FOUND', message: 'Target tabungan tidak ditemukan' });
     }
 
+    const nextTarget =
+      input.targetAmount !== undefined
+        ? toFixedMoneyString(input.targetAmount)
+        : existing.targetAmount.toString();
+    const nextCurrent =
+      input.currentAmount !== undefined
+        ? toFixedMoneyString(input.currentAmount)
+        : existing.currentAmount.toString();
+
+    const nextStatus =
+      input.status ??
+      (new Decimal(nextCurrent).greaterThanOrEqualTo(nextTarget) ? 'COMPLETED' : 'ACTIVE');
+
     const updated = await this.prisma.goal.update({
       where: { id: existing.id },
       data: {
         ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.targetAmount !== undefined
-          ? { targetAmount: toFixedMoneyString(input.targetAmount) }
-          : {}),
+        ...(input.targetAmount !== undefined ? { targetAmount: nextTarget } : {}),
+        ...(input.currentAmount !== undefined ? { currentAmount: nextCurrent } : {}),
         ...(input.deadline !== undefined ? { deadline: input.deadline } : {}),
         ...(input.linkedAccountId !== undefined ? { linkedAccountId: input.linkedAccountId } : {}),
         ...(input.icon !== undefined ? { icon: input.icon } : {}),
         ...(input.color !== undefined ? { color: input.color } : {}),
         ...(input.note !== undefined ? { note: input.note } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
+        status: nextStatus,
       },
     });
 

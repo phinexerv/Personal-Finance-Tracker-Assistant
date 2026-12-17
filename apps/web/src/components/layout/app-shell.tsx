@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="ui-hairline-bar h-full w-12 rounded-full bg-gradient-to-r from-sky-400 via-[#2528D0] to-violet-500" />
             </div>
             <p className="text-xs font-medium tracking-wide text-[var(--text-secondary)]">
-              Menyiapkan FinTrack...
+              Menyiapkan Finance Fleur...
             </p>
           </div>
         </div>
@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
           <span className="inline-flex items-center gap-1.5 opacity-85">
             <BrandLogo size="xs" framed={false} />
-            <span>FinTrack</span>
+            <span>Finance Fleur</span>
           </span>
         </div>
       </aside>

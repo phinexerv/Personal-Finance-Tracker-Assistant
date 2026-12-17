@@ -131,7 +131,7 @@ export default function SettingsPage() {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'fintrack-data-pribadi.json';
+    a.download = 'finance-fleur-data-pribadi.json';
     a.click();
     toast('Seluruh data akun berhasil diekspor (UU PDP)', 'success');
   }

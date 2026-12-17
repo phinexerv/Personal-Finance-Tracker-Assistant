@@ -22,7 +22,7 @@ export function BrandLogo({ size = 'lg', framed = true, className }: BrandLogoPr
     return (
       <img
         src="/logo.png"
-        alt="FinTrack Logo"
+        alt="Finance Fleur Logo"
         draggable={false}
         className={cn(
           'select-none object-contain drop-shadow-[0_6px_16px_rgba(56,189,248,0.3)]',
@@ -43,7 +43,7 @@ export function BrandLogo({ size = 'lg', framed = true, className }: BrandLogoPr
     >
       <img
         src="/logo.png"
-        alt="FinTrack Logo"
+        alt="Finance Fleur Logo"
         draggable={false}
         className="h-full w-full select-none object-contain drop-shadow-[0_4px_10px_rgba(37,99,235,0.28)]"
       />

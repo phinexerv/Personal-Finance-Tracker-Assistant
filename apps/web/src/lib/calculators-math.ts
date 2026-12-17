@@ -117,7 +117,7 @@ export function calculateSplitBill(params: {
       lines.push(`${idx + 1}. ${b.name}: *${formatRp(b.total)}* (menu ${formatRp(b.subtotal)})`);
     });
   }
-  lines.push('', '_Dihitung via FinTrack Kalkulator_');
+  lines.push('', '_Dihitung via Finance Fleur Kalkulator_');
 
   return {
     subtotal: rawSubtotal,
