@@ -21,9 +21,10 @@ export function EmergencyFundCalculator() {
   const [monthlySavingAbility, setMonthlySavingAbility] = useState(2_000_000);
   const [dependents, setDependents] = useState<MaritalDependentsProfile>('single');
   const [jobStability, setJobStability] = useState<JobStabilityProfile>('stable');
+  const [customTargetMonths, setCustomTargetMonths] = useState<number | null>(null);
   const [savingGoal, setSavingGoal] = useState(false);
 
-  const result = useMemo(
+  const baseResult = useMemo(
     () =>
       calculateEmergencyFund({
         monthlyExpense,
@@ -36,6 +37,31 @@ export function EmergencyFundCalculator() {
     [monthlyExpense, monthlyDebt, currentSaved, monthlySavingAbility, dependents, jobStability],
   );
 
+  const result = useMemo(() => {
+    if (customTargetMonths === null) return baseResult;
+    const months = Math.max(1, Math.min(24, customTargetMonths));
+    const targetAmount = Math.round(baseResult.monthlyCoreNeed * months);
+    const saved = Math.max(0, currentSaved || 0);
+    const gapAmount = Math.max(0, targetAmount - saved);
+    const progressPercent =
+      targetAmount > 0 ? Math.min(100, Math.round((saved / targetAmount) * 100)) : 100;
+    const saveRate = Math.max(0, monthlySavingAbility || 0);
+    const monthsToReach = gapAmount === 0 ? 0 : saveRate > 0 ? Math.ceil(gapAmount / saveRate) : null;
+
+    return {
+      ...baseResult,
+      recommendedMonths: months,
+      targetAmount,
+      gapAmount,
+      progressPercent,
+      monthsToReach,
+      allocations: baseResult.allocations.map((a) => ({
+        ...a,
+        amount: Math.round(targetAmount * (a.percent / 100)),
+      })),
+    };
+  }, [baseResult, customTargetMonths, currentSaved, monthlySavingAbility]);
+
   async function saveToFinTrackGoal() {
     if (result.targetAmount <= 0) return;
     setSavingGoal(true);
@@ -44,7 +70,7 @@ export function EmergencyFundCalculator() {
         ? new Date(Date.now() + result.monthsToReach * 30 * 24 * 3600 * 1000)
         : null;
       await apiClient.createGoal({
-        name: `Dana Darurat (${result.recommendedMonths}x Pengeluaran)`,
+        name: `Dana Darurat ${result.recommendedMonths} Bulan`,
         targetAmount: String(result.targetAmount),
         currentAmount: String(Math.min(result.targetAmount, Math.max(0, currentSaved))),
         currency: 'IDR',
@@ -151,6 +177,39 @@ export function EmergencyFundCalculator() {
               onValueChange={(_, num) => setMonthlySavingAbility(num)}
               className="mt-1.5"
             />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+            Target Durasi Dana Darurat (Fleksibel mulai 1 Bulan)
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCustomTargetMonths(null)}
+              className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                customTargetMonths === null
+                  ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white'
+                  : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Otomatis ({baseResult.recommendedMonths} Bln)
+            </button>
+            {[1, 2, 3, 6, 9, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setCustomTargetMonths(m)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition-all ${
+                  customTargetMonths === m
+                    ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white'
+                    : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {m} Bulan
+              </button>
+            ))}
           </div>
         </div>
       </Card>

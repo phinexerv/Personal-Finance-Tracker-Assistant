@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
+import { Calendar, Check, Pencil, Plus, Target, Trash2, X } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
@@ -28,6 +28,62 @@ interface EditGoalDraft {
   targetAmount: string;
   currentAmount: string;
   deadline: string;
+  selectedMonths: number | null;
+}
+
+const DURATION_PRESETS = [1, 2, 3, 6, 12, 24] as const;
+
+function addMonthsToTodayIso(months: number): string {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth() + months, now.getDate());
+  const yyyy = target.getFullYear();
+  const mm = String(target.getMonth() + 1).padStart(2, '0');
+  const dd = String(target.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function getDaysUntil(deadlineIso: string | null): number {
+  if (!deadlineIso) return 0;
+  const targetMs = new Date(`${deadlineIso.slice(0, 10)}T23:59:59`).getTime();
+  const diff = targetMs - Date.now();
+  return Math.max(1, Math.ceil(diff / (1000 * 60 * 60 * 24)));
+}
+
+function computeFlexibleSuggestions(
+  targetNum: number,
+  currentNum: number,
+  deadlineIso: string | null,
+): {
+  remaining: number;
+  daysLeft: number;
+  monthsLeft: number;
+  perMonth: number;
+  perWeek: number;
+  perDay: number;
+} | null {
+  if (!deadlineIso || !Number.isFinite(targetNum) || targetNum <= 0) return null;
+  const remaining = Math.max(0, targetNum - Math.max(0, currentNum || 0));
+  if (remaining <= 0) return null;
+  const daysLeft = getDaysUntil(deadlineIso);
+  const rawMonths = daysLeft / 30.4375;
+  const monthsLeft = rawMonths <= 1.1 ? 1 : Math.max(1, Math.round(rawMonths));
+  const weeksLeft = Math.max(1, Math.ceil(daysLeft / 7));
+
+  return {
+    remaining,
+    daysLeft,
+    monthsLeft,
+    perMonth: Math.ceil(remaining / monthsLeft),
+    perWeek: Math.ceil(remaining / weeksLeft),
+    perDay: Math.ceil(remaining / daysLeft),
+  };
+}
+
+function replaceMonthsInTitle(title: string, months: number): string {
+  if (/\b\d+\s*bulan\b/i.test(title)) {
+    return title.replace(/\b\d+\s*bulan\b/i, `${months} Bulan`);
+  }
+  return title;
 }
 
 export default function GoalsPage() {
@@ -36,7 +92,8 @@ export default function GoalsPage() {
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [initialAmount, setInitialAmount] = useState('');
-  const [deadline, setDeadline] = useState('');
+  const [selectedMonths, setSelectedMonths] = useState<number | null>(1);
+  const [deadline, setDeadline] = useState(() => addMonthsToTodayIso(1));
   const [depositMap, setDepositMap] = useState<Record<string, string>>({});
 
   // Edit & delete states per goal card
@@ -46,6 +103,7 @@ export default function GoalsPage() {
     targetAmount: '',
     currentAmount: '',
     deadline: '',
+    selectedMonths: null,
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -57,6 +115,14 @@ export default function GoalsPage() {
       .then((res) => setGoals(res as unknown as GoalItem[]))
       .catch(() => undefined);
   }, [refreshTick]);
+
+  function handleSelectCreateMonths(months: number) {
+    setSelectedMonths(months);
+    setDeadline(addMonthsToTodayIso(months));
+    if (name.trim()) {
+      setName((prev) => replaceMonthsInTitle(prev, months));
+    }
+  }
 
   async function handleCreateGoal(e: React.FormEvent) {
     e.preventDefault();
@@ -74,7 +140,8 @@ export default function GoalsPage() {
       setName('');
       setTargetAmount('');
       setInitialAmount('');
-      setDeadline('');
+      setSelectedMonths(1);
+      setDeadline(addMonthsToTodayIso(1));
       triggerRefresh();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal membuat target', 'error');
@@ -84,12 +151,23 @@ export default function GoalsPage() {
   function startEdit(goal: GoalItem) {
     setConfirmDeleteId(null);
     setEditingId(goal.id);
+    const matchedPreset = DURATION_PRESETS.find((m) => m === goal.monthsLeft) ?? null;
     setEditDraft({
       name: goal.name,
       targetAmount: String(Math.round(Number(goal.targetAmount || 0))),
       currentAmount: String(Math.round(Number(goal.currentAmount || 0))),
       deadline: goal.deadline ? goal.deadline.slice(0, 10) : '',
+      selectedMonths: matchedPreset,
     });
+  }
+
+  function handleSelectEditMonths(months: number) {
+    setEditDraft((prev) => ({
+      ...prev,
+      selectedMonths: months,
+      deadline: addMonthsToTodayIso(months),
+      name: replaceMonthsInTitle(prev.name, months),
+    }));
   }
 
   function cancelEdit() {
@@ -161,12 +239,19 @@ export default function GoalsPage() {
     }
   }
 
+  const createPreview = computeFlexibleSuggestions(
+    Number(targetAmount || 0),
+    Number(initialAmount || 0),
+    deadline || null,
+  );
+
   return (
     <div className="space-y-6">
       <div>
         <h1 className="ios-title text-2xl sm:text-3xl">Target Saya</h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Pantau progres dana darurat, liburan, atau impian Anda dengan saran setoran otomatis
+          Pantau progres dana darurat, liburan, atau impian Anda secara fleksibel mulai dari 1 bulan
+          hingga jangka panjang
         </p>
       </div>
 
@@ -183,8 +268,8 @@ export default function GoalsPage() {
                 <div>
                   <h2 className="ios-title text-lg">Rencanakan Target Baru</h2>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Tetapkan nominal &amp; tenggat, Finance Fleur menghitung setoran bulanan ideal
-                    Anda.
+                    Pilih durasi fleksibel (mulai 1 bulan) atau tenggat kustom — Finance Fleur
+                    menghitung saran setoran otomatis.
                   </p>
                 </div>
                 <span className="ios-glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary">
@@ -196,7 +281,7 @@ export default function GoalsPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Nama target (mis. Dana Darurat, Laptop Baru)"
+                  placeholder="Nama target (mis. Dana Darurat 1 Bulan, Laptop Baru)"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
@@ -216,17 +301,68 @@ export default function GoalsPage() {
                     onValueChange={(canonical) => setInitialAmount(canonical)}
                   />
                 </div>
+
+                {/* Flexible Duration Presets (1 Bulan .. 24 Bulan) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      Durasi Target Fleksibel
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                      <Calendar className="h-3 w-3" />
+                      {deadline || 'Tanpa tenggat'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DURATION_PRESETS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelectCreateMonths(m)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
+                          selectedMonths === m
+                            ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-sm'
+                            : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {m} Bulan
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Tenggat Target (opsional)
+                    Atau Pilih Tanggal Tenggat Kustom
                   </label>
                   <input
                     type="date"
                     value={deadline}
-                    onChange={(e) => setDeadline(e.target.value)}
-                    className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
+                    onChange={(e) => {
+                      setDeadline(e.target.value);
+                      setSelectedMonths(null);
+                    }}
+                    className="w-full rounded-2xl border border-border px-3.5 py-2 text-sm"
                   />
                 </div>
+
+                {createPreview && (
+                  <div className="rounded-2xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs tabular-nums">
+                    <span className="text-[var(--text-secondary)]">Estimasi setoran ideal: </span>
+                    {createPreview.monthsLeft <= 1 ? (
+                      <strong className="text-primary">
+                        {formatCurrency(createPreview.perDay, 'IDR')}/hari •{' '}
+                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu
+                      </strong>
+                    ) : (
+                      <strong className="text-primary">
+                        {formatCurrency(createPreview.perMonth, 'IDR')}/bulan (≈{' '}
+                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu)
+                      </strong>
+                    )}
+                  </div>
+                )}
+
                 <Button type="submit" className="w-full" size="lg">
                   <Plus className="h-4 w-4" />
                   Tambah Target
@@ -248,13 +384,25 @@ export default function GoalsPage() {
       {goals.length === 0 ? (
         <EmptyState
           title="Belum ada target tabungan"
-          description="Buat target pertama Anda pada formulir di atas untuk mulai melacak progres."
+          description="Buat target pertama Anda pada formulir di atas — mulai dari durasi 1 bulan hingga jangka panjang."
         />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {goals.map((g) => {
             const isEditing = editingId === g.id;
             const isConfirmDelete = confirmDeleteId === g.id;
+            const cardBreakdown = computeFlexibleSuggestions(
+              Number(g.targetAmount || 0),
+              Number(g.currentAmount || 0),
+              g.deadline,
+            );
+            const editPreview = isEditing
+              ? computeFlexibleSuggestions(
+                  Number(editDraft.targetAmount || 0),
+                  Number(editDraft.currentAmount || 0),
+                  editDraft.deadline || null,
+                )
+              : null;
 
             return (
               <Card key={g.id} className="space-y-3">
@@ -320,19 +468,62 @@ export default function GoalsPage() {
                       </div>
                     </div>
 
+                    {/* Flexible Duration Selector inside Edit Form */}
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                        Ubah Durasi Cepat (Fleksibel 1–24 Bulan)
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DURATION_PRESETS.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => handleSelectEditMonths(m)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                              editDraft.selectedMonths === m
+                                ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white'
+                                : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {m} Bulan
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <div>
                       <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                        Tenggat Target
+                        Tanggal Tenggat Target
                       </label>
                       <input
                         type="date"
                         value={editDraft.deadline}
                         onChange={(e) =>
-                          setEditDraft((prev) => ({ ...prev, deadline: e.target.value }))
+                          setEditDraft((prev) => ({
+                            ...prev,
+                            deadline: e.target.value,
+                            selectedMonths: null,
+                          }))
                         }
                         className="mt-1 w-full rounded-2xl border border-border px-3 py-2 text-sm"
                       />
                     </div>
+
+                    {editPreview && (
+                      <div className="rounded-2xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs tabular-nums">
+                        <span className="text-[var(--text-secondary)]">Saran setoran baru: </span>
+                        {editPreview.monthsLeft <= 1 ? (
+                          <strong className="text-primary">
+                            {formatCurrency(editPreview.perDay, g.currency)}/hari •{' '}
+                            {formatCurrency(editPreview.perWeek, g.currency)}/minggu
+                          </strong>
+                        ) : (
+                          <strong className="text-primary">
+                            {formatCurrency(editPreview.perMonth, g.currency)}/bulan
+                          </strong>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <Button type="button" variant="secondary" size="sm" onClick={cancelEdit}>
@@ -418,17 +609,32 @@ export default function GoalsPage() {
                       />
                     </div>
 
-                    {g.monthsLeft > 0 ? (
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        Tenggat {g.deadline?.slice(0, 10)} ({g.monthsLeft} bulan lagi) • Saran
-                        setoran:{' '}
-                        <strong className="tabular-nums text-[var(--text-primary)]">
-                          {formatCurrency(g.suggestedMonthlyDeposit, g.currency)}/bulan
-                        </strong>
-                      </p>
+                    {cardBreakdown ? (
+                      <div className="space-y-1 text-xs text-[var(--text-secondary)]">
+                        <p>
+                          Tenggat {g.deadline?.slice(0, 10)} (
+                          {cardBreakdown.monthsLeft <= 1
+                            ? `1 bulan • ${cardBreakdown.daysLeft} hari lagi`
+                            : `${cardBreakdown.monthsLeft} bulan lagi`}
+                          )
+                        </p>
+                        <p className="tabular-nums">
+                          Saran setoran:{' '}
+                          {cardBreakdown.monthsLeft <= 1 ? (
+                            <strong className="text-[var(--text-primary)]">
+                              {formatCurrency(cardBreakdown.perWeek, g.currency)}/minggu •{' '}
+                              {formatCurrency(cardBreakdown.perDay, g.currency)}/hari
+                            </strong>
+                          ) : (
+                            <strong className="text-[var(--text-primary)]">
+                              {formatCurrency(cardBreakdown.perMonth, g.currency)}/bulan
+                            </strong>
+                          )}
+                        </p>
+                      </div>
                     ) : g.deadline ? (
                       <p className="text-xs text-[var(--text-secondary)]">
-                        Tenggat {g.deadline.slice(0, 10)}
+                        Tenggat {g.deadline.slice(0, 10)} • Target tercapai!
                       </p>
                     ) : null}
 

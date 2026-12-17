@@ -42,6 +42,16 @@ describe('money utilities', () => {
     expect(result.monthsLeft).toBe(6);
     expect(result.suggestedMonthlyDeposit).toBe('1500000.00');
     expect(result.progressPercentage).toBe(25);
+
+    const oneMonthDeadline = new Date('2026-02-01T00:00:00Z'); // 31 days = 1 month
+    const oneMonthResult = calculateGoalMonthlySuggestion(
+      '5000000',
+      '1000000',
+      oneMonthDeadline,
+      ref,
+    );
+    expect(oneMonthResult.monthsLeft).toBe(1);
+    expect(oneMonthResult.suggestedMonthlyDeposit).toBe('4000000.00');
   });
 
   it('calculates 50/30/20 allocation', () => {

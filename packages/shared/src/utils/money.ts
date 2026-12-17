@@ -142,7 +142,8 @@ export function calculateGoalMonthlySuggestion(
 
   const msPerMonth = 1000 * 60 * 60 * 24 * 30.4375;
   const diffMs = deadline.getTime() - referenceDate.getTime();
-  const monthsLeft = Math.max(1, Math.ceil(diffMs / msPerMonth));
+  const rawMonths = diffMs / msPerMonth;
+  const monthsLeft = rawMonths <= 1.1 ? 1 : Math.max(1, Math.round(rawMonths));
   const suggested = remainingDec.dividedBy(monthsLeft).toDecimalPlaces(0, Decimal.ROUND_CEIL);
 
   return {
