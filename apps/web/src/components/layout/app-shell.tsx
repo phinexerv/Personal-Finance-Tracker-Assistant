@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   ArrowLeftRight,
   BarChart3,
+  Calculator,
   CalendarClock,
   Home,
   Layers,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { href: '/goals', label: 'Target', icon: Target },
   { href: '/bills', label: 'Tagihan', icon: CalendarClock },
   { href: '/reports', label: 'Analitik', icon: BarChart3 },
+  { href: '/calculators', label: 'Kalkulator', icon: Calculator },
   { href: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
@@ -226,6 +228,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="ios-title truncate text-sm">{displayName}</span>
         </Link>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/calculators"
+            aria-label="Kalkulator Keuangan"
+            className={`ios-glass-pill rounded-full p-2 transition-colors ${
+              pathname === '/calculators'
+                ? 'text-primary border-primary/40'
+                : 'text-[var(--text-primary)]'
+            }`}
+          >
+            <Calculator className="h-4 w-4" />
+          </Link>
           <button
             type="button"
             onClick={toggleTheme}
