@@ -138,9 +138,33 @@ export function SocialLoginButtons({
 
   const [busyProvider, setBusyProvider] = useState<'google' | 'facebook' | null>(null);
   const [googleRendered, setGoogleRendered] = useState(false);
+  const fbReadyRef = useRef(false);
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
   const facebookAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID ?? '';
+
+  // Preload & initialize Facebook SDK so FB.login() runs synchronously on click (avoids popup blockers)
+  useEffect(() => {
+    if (!facebookAppId) return;
+    let active = true;
+
+    loadScriptOnce('https://connect.facebook.net/id_ID/sdk.js', 'facebook-jssdk')
+      .then(() => {
+        if (!active || !window.FB || fbReadyRef.current) return;
+        window.FB.init({
+          appId: facebookAppId,
+          cookie: true,
+          xfbml: false,
+          version: 'v20.0',
+        });
+        fbReadyRef.current = true;
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [facebookAppId]);
 
   // Render official Google Identity Services popup button when Client ID is configured
   // (works reliably on Brave, Safari, Chrome, Edge, and mobile without One Tap suppression)
@@ -205,43 +229,59 @@ export function SocialLoginButtons({
     }
   }
 
-  async function handleFacebookClick() {
-    if (!facebookAppId) {
-      onNotify(
-        'Login Facebook siap aktif setelah NEXT_PUBLIC_FACEBOOK_APP_ID & FACEBOOK_APP_ID ditambahkan di Vercel.',
-        'info',
-      );
+  function triggerFacebookLogin() {
+    if (!window.FB) {
+      onNotify('Facebook SDK belum siap. Silakan coba lagi.', 'error');
+      setBusyProvider(null);
       return;
     }
-    setBusyProvider('facebook');
-    try {
-      await loadScriptOnce('https://connect.facebook.net/id_ID/sdk.js', 'facebook-jssdk');
-      if (!window.FB) {
-        throw new Error('Facebook SDK belum siap.');
-      }
+    if (!fbReadyRef.current) {
       window.FB.init({
         appId: facebookAppId,
         cookie: true,
         xfbml: false,
         version: 'v20.0',
       });
-      window.FB.login(
-        (resp) => {
-          const token = resp.authResponse?.accessToken;
-          if (!token) {
-            setBusyProvider(null);
-            return;
-          }
-          apiClient
-            .facebookLogin(token, 'Web Facebook')
-            .then((res) => onAuthSuccess(res.user))
-            .catch((err) =>
-              onNotify(err instanceof Error ? err.message : 'Login Facebook gagal', 'error'),
-            )
-            .finally(() => setBusyProvider(null));
-        },
-        { scope: 'public_profile,email' },
+      fbReadyRef.current = true;
+    }
+    window.FB.login(
+      (resp) => {
+        const token = resp.authResponse?.accessToken;
+        if (!token) {
+          setBusyProvider(null);
+          return;
+        }
+        apiClient
+          .facebookLogin(token, 'Web Facebook')
+          .then((res) => onAuthSuccessRef.current(res.user))
+          .catch((err) =>
+            onNotifyRef.current(
+              err instanceof Error ? err.message : 'Login Facebook gagal',
+              'error',
+            ),
+          )
+          .finally(() => setBusyProvider(null));
+      },
+      { scope: 'public_profile,email' },
+    );
+  }
+
+  async function handleFacebookClick() {
+    if (!facebookAppId) {
+      onNotify(
+        'Login Facebook siap aktif setelah Facebook App ID dipasang di Vercel.',
+        'info',
       );
+      return;
+    }
+    setBusyProvider('facebook');
+    if (window.FB) {
+      triggerFacebookLogin();
+      return;
+    }
+    try {
+      await loadScriptOnce('https://connect.facebook.net/id_ID/sdk.js', 'facebook-jssdk');
+      triggerFacebookLogin();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Gagal membuka Facebook Login', 'error');
       setBusyProvider(null);

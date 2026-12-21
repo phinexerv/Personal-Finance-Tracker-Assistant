@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Fingerprint, KeyRound, Mail, Moon, Sun } from 'lucide-react';
+import { Fingerprint, Moon, Sun } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import {
   clearClientCache,
@@ -17,23 +17,16 @@ import {
 } from '@/lib/webauthn';
 import { useAppContext } from '@/components/providers';
 import { BrandLogo } from '@/components/ui/brand-logo';
-import { OtpCodeInput, SocialLoginButtons } from '@/components/auth/auth-extras';
+import { SocialLoginButtons } from '@/components/auth/auth-extras';
 import { Button, Card } from '@/components/ui/primitives';
 
 export default function LoginPage() {
   const router = useRouter();
   const { toast, theme, toggleTheme, updateProfile } = useAppContext();
 
-  const [mode, setMode] = useState<'password' | 'otp'>('password');
-  const [email, setEmail] = useState('demo@fintrack.id');
-  const [password, setPassword] = useState('Demo1234!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-
-  // OTP state
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpPreview, setOtpPreview] = useState<string | null>(null);
-  const [resendCooldown, setResendCooldown] = useState(0);
 
   // Biometric state
   const [biometricSupported, setBiometricSupported] = useState(false);
@@ -48,12 +41,6 @@ export default function LoginPage() {
     }
     void isPlatformBiometricAvailable().then(setBiometricSupported);
   }, []);
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => window.clearTimeout(t);
-  }, [resendCooldown]);
 
   function finishLogin(userObj: Record<string, unknown>) {
     const parsed = extractUserProfile(userObj);
@@ -73,57 +60,10 @@ export default function LoginPage() {
     setLoading(true);
     try {
       clearClientCache();
-      const res = await apiClient.login({ email, password, deviceName: 'Web Browser' });
+      const res = await apiClient.login({ email: email.trim(), password, deviceName: 'Web Browser' });
       finishLogin(res.user);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Login gagal', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleSendOtp() {
-    if (!email.trim()) {
-      toast('Masukkan email Anda terlebih dahulu', 'error');
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await apiClient.requestEmailOtp(email.trim(), 'LOGIN');
-      setOtpSent(true);
-      setOtpCode('');
-      setResendCooldown(60);
-      if (res.deliveryMode === 'preview' && res.previewOtp) {
-        setOtpPreview(res.previewOtp);
-        toast('Kode OTP siap (mode uji coba — email provider belum disetel)', 'info');
-      } else {
-        setOtpPreview(null);
-        toast(`Kode OTP 6 digit telah dikirim ke ${res.email}`, 'success');
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal mengirim kode OTP', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function onSubmitOtp(e: React.FormEvent) {
-    e.preventDefault();
-    if (!otpSent) {
-      await handleSendOtp();
-      return;
-    }
-    if (otpCode.length !== 6) {
-      toast('Masukkan 6 digit kode OTP', 'error');
-      return;
-    }
-    setLoading(true);
-    try {
-      clearClientCache();
-      const res = await apiClient.verifyEmailOtp(email.trim(), otpCode);
-      finishLogin(res.user);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Verifikasi OTP gagal', 'error');
     } finally {
       setLoading(false);
     }
@@ -195,144 +135,56 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* Auth Mode Switcher: Password vs Email OTP */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-full bg-surface-muted p-1 border border-[var(--hairline)] text-xs font-semibold">
-          <button
-            type="button"
-            onClick={() => setMode('password')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-full py-2 transition-all ${
-              mode === 'password'
-                ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span>Password</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('otp')}
-            className={`inline-flex items-center justify-center gap-1.5 rounded-full py-2 transition-all ${
-              mode === 'otp'
-                ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Mail className="h-3.5 w-3.5" />
-            <span>Kode OTP Email</span>
-          </button>
-        </div>
-
-        {mode === 'password' ? (
-          <form onSubmit={onSubmitPassword} className="space-y-4">
-            <div>
+        <form onSubmit={onSubmitPassword} className="space-y-4">
+          <div>
+            <label
+              htmlFor="email"
+              className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+            >
+              Email
+            </label>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="nama@email.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <div className="flex items-center justify-between">
               <label
-                htmlFor="email"
+                htmlFor="password"
                 className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
               >
-                Email
+                Password
               </label>
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-                >
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  Lupa password?
-                </Link>
-              </div>
-              <input
-                id="password"
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <Button type="submit" disabled={loading} className="w-full" size="lg">
-              {loading ? 'Memproses...' : 'Masuk'}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={onSubmitOtp} className="space-y-4">
-            <div>
-              <label
-                htmlFor="otp-email"
-                className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-primary hover:underline"
               >
-                Email Terdaftar
-              </label>
-              <input
-                id="otp-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setOtpSent(false);
-                }}
-                placeholder="nama@email.com"
-                className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
-              />
+                Lupa password?
+              </Link>
             </div>
+            <input
+              id="password"
+              type="password"
+              required
+              autoComplete="current-password"
+              placeholder="Masukkan password Anda"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
+            />
+          </div>
 
-            {otpSent && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[var(--text-secondary)]">
-                    Masukkan 6 Digit Kode OTP
-                  </span>
-                  <button
-                    type="button"
-                    disabled={resendCooldown > 0 || loading}
-                    onClick={() => void handleSendOtp()}
-                    className="font-semibold text-primary hover:underline disabled:opacity-50"
-                  >
-                    {resendCooldown > 0 ? `Kirim ulang (${resendCooldown}d)` : 'Kirim ulang'}
-                  </button>
-                </div>
-
-                <OtpCodeInput value={otpCode} onChange={setOtpCode} disabled={loading} />
-
-                {otpPreview && (
-                  <div className="rounded-2xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs">
-                    <p className="font-semibold text-primary">
-                      Kode OTP Uji Coba: <span className="tracking-widest font-mono">{otpPreview}</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-                      Pasang <code>RESEND_API_KEY</code> di Vercel API agar kode dikirim langsung ke inbox email.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <Button type="submit" disabled={loading} className="w-full" size="lg">
-              {loading
-                ? 'Memproses...'
-                : otpSent
-                  ? 'Verifikasi OTP & Masuk'
-                  : 'Kirim Kode OTP ke Email'}
-            </Button>
-          </form>
-        )}
+          <Button type="submit" disabled={loading} className="w-full" size="lg">
+            {loading ? 'Memproses...' : 'Masuk'}
+          </Button>
+        </form>
 
         {/* Biometric Fingerprint / Face ID Quick Login */}
         {biometricSupported && (
