@@ -409,7 +409,7 @@ export default function SubscriptionsPage() {
               </button>
 
               {pickerOpen && (
-                <div className="ios-glass-strong absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl shadow-2xl">
+                <div className="ios-popover-solid absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl shadow-2xl">
                   <div className="border-b border-[var(--hairline)] p-2.5 space-y-2">
                     <div className="relative">
                       <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-secondary)]" />

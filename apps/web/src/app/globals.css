@@ -288,6 +288,25 @@ body {
     inset 1px 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
+/* Solid popover surface for layered menus/dropdowns so underlying text never bleeds through */
+.ios-popover-solid {
+  background: #ffffff;
+  border: 1px solid var(--hairline);
+  box-shadow:
+    0 24px 60px -18px rgba(24, 30, 75, 0.3),
+    0 6px 18px -6px rgba(24, 30, 75, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.dark .ios-popover-solid {
+  background: var(--option-bg);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.72),
+    0 6px 18px -6px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
 .ios-glass-pill {
   background: rgba(255, 255, 255, 0.72);
   backdrop-filter: blur(18px) saturate(180%);
