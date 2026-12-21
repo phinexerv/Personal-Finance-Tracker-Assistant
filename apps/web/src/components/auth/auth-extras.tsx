@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { apiClient } from '@/lib/api';
-import { useAppContext } from '@/components/providers';
 
 declare global {
   interface Window {
@@ -129,7 +128,6 @@ export function SocialLoginButtons({
   onNotify: (msg: string, variant: 'success' | 'error' | 'info') => void;
   disabled?: boolean;
 }) {
-  const { theme } = useAppContext();
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const onAuthSuccessRef = useRef(onAuthSuccess);
   const onNotifyRef = useRef(onNotify);
@@ -166,8 +164,9 @@ export function SocialLoginButtons({
     };
   }, [facebookAppId]);
 
-  // Render official Google Identity Services popup button when Client ID is configured
-  // (works reliably on Brave, Safari, Chrome, Edge, and mobile without One Tap suppression)
+  // Render official Google Identity Services button as a transparent click-overlay
+  // over our custom pill button so Google & Facebook share identical typography and UI
+  // while keeping reliable popup OAuth across Brave, Safari, Chrome, Edge, and mobile.
   useEffect(() => {
     if (!googleClientId || !googleBtnRef.current) return;
     let active = true;
@@ -197,10 +196,10 @@ export function SocialLoginButtons({
         });
 
         googleBtnRef.current.innerHTML = '';
-        const btnWidth = Math.min(360, Math.max(240, googleBtnRef.current.offsetWidth || 320));
+        const btnWidth = Math.min(400, Math.max(280, Math.round(googleBtnRef.current.offsetWidth || 360)));
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           type: 'standard',
-          theme: theme === 'dark' ? 'filled_black' : 'outline',
+          theme: 'outline',
           size: 'large',
           shape: 'pill',
           text: 'continue_with',
@@ -214,7 +213,7 @@ export function SocialLoginButtons({
     return () => {
       active = false;
     };
-  }, [googleClientId, theme]);
+  }, [googleClientId]);
 
   async function handleGoogleFallbackClick() {
     if (!googleClientId) {
@@ -288,6 +287,9 @@ export function SocialLoginButtons({
     }
   }
 
+  const socialButtonClass =
+    'ios-glass-pill h-11 w-full flex items-center justify-center gap-2.5 rounded-full px-4 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50';
+
   return (
     <div className="space-y-3">
       <div className="relative flex items-center justify-center">
@@ -299,34 +301,12 @@ export function SocialLoginButtons({
       </div>
 
       <div className="space-y-2.5">
-        {googleClientId ? (
-          <div className="flex flex-col items-center">
-            <div
-              ref={googleBtnRef}
-              className={`w-full flex justify-center min-h-[42px] ${
-                disabled || busyProvider !== null ? 'opacity-60 pointer-events-none' : ''
-              }`}
-            />
-            {busyProvider === 'google' && (
-              <p className="mt-1 text-xs font-medium text-primary">Memverifikasi akun Google...</p>
-            )}
-            {!googleRendered && (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => void handleGoogleFallbackClick()}
-                className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)]"
-              >
-                <span>Memuat Google Sign-In...</span>
-              </button>
-            )}
-          </div>
-        ) : (
+        <div className="group relative h-11 w-full overflow-hidden rounded-full">
           <button
             type="button"
             disabled={disabled || busyProvider !== null}
             onClick={() => void handleGoogleFallbackClick()}
-            className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
+            className={`${socialButtonClass} group-hover:border-[var(--border-strong)] group-active:scale-[0.98]`}
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -346,15 +326,27 @@ export function SocialLoginButtons({
                 d="M12 4.74c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.29 0 3.22 2.71 1.25 6.65l3.98 3.08c.95-2.86 3.62-4.99 6.77-4.99z"
               />
             </svg>
-            <span>Lanjutkan dengan Google</span>
+            <span>{busyProvider === 'google' ? 'Memproses...' : 'Lanjutkan dengan Google'}</span>
           </button>
-        )}
+
+          {googleClientId && (
+            <div
+              ref={googleBtnRef}
+              aria-label="Lanjutkan dengan Google"
+              className={`absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-full opacity-[0.001] cursor-pointer scale-x-[1.15] scale-y-[1.2] ${
+                disabled || busyProvider !== null || !googleRendered
+                  ? 'pointer-events-none'
+                  : 'pointer-events-auto'
+              }`}
+            />
+          )}
+        </div>
 
         <button
           type="button"
           disabled={disabled || busyProvider !== null}
           onClick={() => void handleFacebookClick()}
-          className="ios-glass-pill w-full flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)] active:scale-[0.98] transition-all disabled:opacity-50"
+          className={socialButtonClass}
         >
           <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
             <path
