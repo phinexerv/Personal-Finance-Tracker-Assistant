@@ -217,10 +217,10 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
       {open && (
         <div
           role="listbox"
-          className="ios-glass-strong absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl shadow-2xl"
+          className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.22)] dark:border-white/15 dark:bg-[#0F1426] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)]"
         >
           {/* Search Bar */}
-          <div className="border-b border-[var(--border)] p-2.5">
+          <div className="border-b border-slate-200 bg-white p-2.5 dark:border-white/10 dark:bg-[#0F1426]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
               <input
@@ -229,7 +229,7 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari BRI, BCA, Mandiri, SeaBank, BPD, GoPay, DANA, atau kode bank..."
-                className="w-full rounded-lg border border-border py-2 pl-9 pr-8 text-xs sm:text-sm"
+                className="w-full rounded-xl !border-slate-200 !bg-slate-100 py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-500 sm:text-sm dark:!border-white/15 dark:!bg-[#181F38] dark:text-slate-100 dark:placeholder:text-slate-400"
               />
               {query && (
                 <button
@@ -261,8 +261,8 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                   className={cn(
                     'rounded-xl px-2 py-1.5 text-xs font-semibold transition-all',
                     activeTab === tab.id
-                      ? 'bg-primary text-white shadow-ios-glow'
-                      : 'bg-surface-muted/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 dark:bg-[#1A213C] dark:text-slate-300 dark:hover:bg-[#232C4E] dark:hover:text-white',
                   )}
                 >
                   {tab.label}
@@ -279,8 +279,8 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                   className={cn(
                     'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
                     activeCategory === 'ALL'
-                      ? 'border-primary bg-primary/20 text-primary'
-                      : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
+                      ? 'border-primary bg-indigo-50 text-primary dark:bg-[#1E2456] dark:text-indigo-300'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-[#161D35] dark:text-slate-300 dark:hover:bg-[#1F2847]',
                   )}
                 >
                   Semua Kategori
@@ -293,8 +293,8 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                     className={cn(
                       'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
                       activeCategory === cat
-                        ? 'border-primary bg-primary/20 text-primary'
-                        : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]',
+                        ? 'border-primary bg-indigo-50 text-primary dark:bg-[#1E2456] dark:text-indigo-300'
+                        : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-white/15 dark:bg-[#161D35] dark:text-slate-300 dark:hover:bg-[#1F2847]',
                     )}
                   >
                     {cat}
@@ -312,7 +312,7 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
           </div>
 
           {/* Options List */}
-          <div className="max-h-72 overflow-y-auto p-1.5">
+          <div className="max-h-72 overflow-y-auto bg-white p-1.5 dark:bg-[#0F1426]">
             {groupedItems.length === 0 ? (
               <div className="px-4 py-8 text-center">
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
@@ -325,7 +325,7 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
             ) : (
               groupedItems.map(([category, group]) => (
                 <div key={category} className="mb-2 last:mb-0">
-                  <div className="sticky top-0 z-10 flex items-center justify-between rounded-md bg-[var(--option-bg)]/95 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-primary backdrop-blur-sm">
+                  <div className="sticky top-0 z-10 flex items-center justify-between rounded-md bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-primary dark:bg-[#181F38]">
                     <span>{category}</span>
                     <span className="opacity-75">{group.length}</span>
                   </div>
@@ -342,8 +342,8 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                           className={cn(
                             'flex w-full items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors',
                             isSelected
-                              ? 'bg-primary/20 text-[var(--text-primary)] ring-1 ring-primary/50'
-                              : 'hover:bg-surface-muted/70 text-[var(--text-primary)]',
+                              ? 'bg-indigo-50 text-slate-900 ring-1 ring-primary/50 dark:bg-[#1D2452] dark:text-white'
+                              : 'bg-white text-slate-900 hover:bg-slate-100 dark:bg-[#0F1426] dark:text-slate-100 dark:hover:bg-[#19203A]',
                           )}
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
@@ -359,12 +359,12 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
                                   {item.name}
                                 </span>
                                 {item.code && (
-                                  <span className="shrink-0 rounded bg-surface-muted px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 tabular-nums dark:bg-[#1E2642] dark:text-slate-300">
                                     {item.code}
                                   </span>
                                 )}
                               </div>
-                              <p className="truncate text-[11px] text-[var(--text-secondary)]">
+                              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                                 {item.fullName}
                               </p>
                             </div>
@@ -380,7 +380,7 @@ export function InstitutionPicker({ walletType, selected, onSelect }: Institutio
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--option-bg)]/60 px-3 py-2 text-[11px] text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 dark:border-white/10 dark:bg-[#141A30] dark:text-slate-400">
             <span>Menampilkan {items.length} pilihan</span>
             <button
               type="button"
