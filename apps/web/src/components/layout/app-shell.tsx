@@ -14,6 +14,7 @@ import {
   Home,
   Layers,
   LayoutGrid,
+  LogOut,
   Moon,
   PieChart,
   Plus,
@@ -24,7 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient, hasStoredSession } from '@/lib/api';
-import { extractUserProfile } from '@/lib/cache';
+import { clearClientCache, extractUserProfile } from '@/lib/cache';
 import { useAppContext } from '@/components/providers';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
@@ -65,11 +66,26 @@ function getInitials(name: string): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme, hideBalances, toggleHideBalances, refreshTick, profile, updateProfile } =
+  const { theme, toggleTheme, hideBalances, toggleHideBalances, refreshTick, profile, updateProfile, toast } =
     useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [introPhase, setIntroPhase] = useState<'hidden' | 'visible' | 'fading'>('hidden');
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await apiClient.logout();
+      clearClientCache();
+      setMobileMenuOpen(false);
+      toast('Berhasil logout dari perangkat ini', 'info');
+      router.replace('/login');
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -224,15 +240,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="mt-4 border-t border-[var(--hairline)] pt-3 px-2 flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-income" />
-            Sinkron Aktif
-          </span>
-          <span className="inline-flex items-center gap-1.5 opacity-85">
-            <BrandLogo size="xs" framed={false} />
-            <span>Finance Fleur</span>
-          </span>
+        <div className="mt-4 border-t border-[var(--hairline)] pt-3 space-y-2.5">
+          <button
+            type="button"
+            disabled={loggingOut}
+            onClick={() => void handleLogout()}
+            className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-sm font-semibold text-expense hover:bg-expense/10 transition-colors disabled:opacity-50"
+          >
+            <LogOut className="h-4 w-4 shrink-0" />
+            <span>{loggingOut ? 'Keluar...' : 'Logout'}</span>
+          </button>
+
+          <div className="px-2 flex items-center justify-between text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-income" />
+              Sinkron Aktif
+            </span>
+            <span className="inline-flex items-center gap-1.5 opacity-85">
+              <BrandLogo size="xs" framed={false} />
+              <span>Finance Fleur</span>
+            </span>
+          </div>
         </div>
       </aside>
 
@@ -350,6 +378,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })}
+              <button
+                type="button"
+                disabled={loggingOut}
+                onClick={() => void handleLogout()}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl p-3 text-center transition-all active:scale-95 bg-expense/10 border border-expense/25 text-expense disabled:opacity-50"
+              >
+                <LogOut className="h-5 w-5 shrink-0" />
+                <span className="text-[11px] font-semibold leading-tight">
+                  {loggingOut ? 'Keluar...' : 'Logout'}
+                </span>
+              </button>
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  LogOut,
   Share,
   ShieldCheck,
   Smartphone,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { SUPPORTED_CURRENCIES } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
+import { clearClientCache } from '@/lib/cache';
 import {
   createBrowserPasskey,
   isPlatformBiometricAvailable,
@@ -229,8 +231,16 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleLogout() {
+    await apiClient.logout();
+    clearClientCache();
+    toast('Berhasil logout dari perangkat ini', 'info');
+    router.replace('/login');
+  }
+
   async function handleLogoutAll() {
     await apiClient.logoutAll();
+    clearClientCache();
     toast('Berhasil logout dari semua perangkat', 'info');
     router.replace('/login');
   }
@@ -588,13 +598,17 @@ export default function SettingsPage() {
       </Card>
 
       <Card className="space-y-3">
-        <h2 className="ios-title text-base">Keamanan & Hak Data (UU PDP)</h2>
+        <h2 className="ios-title text-base">Keamanan &amp; Hak Data (UU PDP)</h2>
         <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" onClick={() => void handleLogout()}>
+            <LogOut className="h-4 w-4" />
+            Logout
+          </Button>
+          <Button variant="secondary" onClick={() => void handleLogoutAll()}>
+            Logout Semua Perangkat
+          </Button>
           <Button variant="secondary" onClick={handleExportUuPdp}>
             Ekspor Semua Data (JSON)
-          </Button>
-          <Button variant="secondary" onClick={handleLogoutAll}>
-            Logout Semua Perangkat
           </Button>
         </div>
       </Card>
