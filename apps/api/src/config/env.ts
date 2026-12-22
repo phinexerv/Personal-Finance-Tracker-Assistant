@@ -57,7 +57,7 @@ const envSchema = z.object({
   STORAGE_LOCAL_DIR: z.string().default('./uploads'),
   AI_PROVIDER: z.enum(['mock', 'gemini', 'openai']).default('mock'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().default('gemini-flash-latest'),
   OPENAI_API_KEY: z.string().optional().default(''),
   OPENAI_MODEL: z.string().default('gpt-4o-mini'),
   AI_RATE_LIMIT_PER_HOUR: z.coerce.number().int().min(1).default(60),
