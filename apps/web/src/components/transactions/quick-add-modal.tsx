@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { ScanLine, Sparkles, X } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button } from '@/components/ui/primitives';
 import { CurrencyInput } from '@/components/ui/currency-input';
+import { ReceiptScannerModal } from '@/components/receipts/receipt-scanner-modal';
 
 interface AccountOption {
   id: string;
@@ -44,6 +45,7 @@ export function QuickAddTransactionModal({
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [saving, setSaving] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -60,7 +62,19 @@ export function QuickAddTransactionModal({
       .catch(() => undefined);
   }, [open, type]);
 
-  if (!open) return null;
+  if (!open && !scannerOpen) return null;
+
+  if (scannerOpen) {
+    return (
+      <ReceiptScannerModal
+        open={scannerOpen}
+        onClose={() => {
+          setScannerOpen(false);
+          onClose();
+        }}
+      />
+    );
+  }
 
   const filteredCategories = categories.filter((c) => c.type === type);
 
@@ -107,16 +121,27 @@ export function QuickAddTransactionModal({
         {/* iOS Sheet Grab Handle on mobile */}
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/30 sm:hidden" />
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="ios-title text-lg">Tambah Transaksi</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup modal"
-            className="ios-glass-pill rounded-full p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setScannerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2528D0] to-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90 active:scale-95 transition-all"
+            >
+              <ScanLine className="h-3.5 w-3.5" />
+              <span>Scan Nota AI</span>
+              <Sparkles className="h-3 w-3 opacity-85" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup modal"
+              className="ios-glass-pill rounded-full p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">

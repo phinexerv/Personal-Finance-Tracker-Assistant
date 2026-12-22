@@ -16,6 +16,7 @@ import { CategoriesModule } from './modules/categories/categories.module';
 import { GoalsModule } from './modules/goals/goals.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { ReceiptsModule } from './modules/receipts/receipts.module';
 import { RecurringModule } from './modules/recurring/recurring.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -50,6 +51,7 @@ import { StorageModule } from './storage/storage.module';
     ImportsModule,
     SettingsModule,
     AssistantModule,
+    ReceiptsModule,
   ],
   controllers: [HealthController],
   providers: [

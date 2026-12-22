@@ -16,6 +16,82 @@ import type {
   UpsertBudgetInput,
 } from '@fintrack/shared';
 
+export interface ReceiptLineItemDto {
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  total: number;
+}
+
+export interface ReceiptAgentStepDto {
+  id: 'extract' | 'verify' | 'reflect' | 'memory' | 'categorize' | 'wallet' | 'duplicate';
+  label: string;
+  status: 'done' | 'warning' | 'skipped';
+  detail: string;
+  durationMs: number;
+}
+
+export interface ReceiptScanResultDto {
+  receipt: {
+    isReceipt: boolean;
+    merchant: string;
+    merchantAddress: string | null;
+    date: string | null;
+    time: string | null;
+    currency: string;
+    items: ReceiptLineItemDto[];
+    subtotal: number | null;
+    tax: number | null;
+    serviceCharge: number | null;
+    discount: number | null;
+    rounding: number | null;
+    total: number | null;
+    paymentMethod: string | null;
+    receiptNumber: string | null;
+    suggestedCategoryId: string | null;
+    categoryReason: string | null;
+    confidence: number;
+  };
+  validation: {
+    itemsSum: number;
+    computedTotal: number;
+    declaredTotal: number | null;
+    difference: number;
+    consistent: boolean;
+    correctedByAgent: boolean;
+  };
+  suggestion: {
+    type: 'EXPENSE';
+    amount: string;
+    currency: string;
+    date: string;
+    merchant: string;
+    note: string;
+    categoryId: string | null;
+    categoryName: string | null;
+    categorySource: 'memory' | 'ai' | 'keyword' | 'fallback';
+    accountId: string | null;
+    accountName: string | null;
+    accountSource: 'payment-method' | 'most-used' | 'fallback';
+  };
+  duplicates: Array<{ id: string; date: string; amount: string; merchant: string | null }>;
+  warnings: string[];
+  agent: {
+    mode: 'ai' | 'demo';
+    provider: string;
+    model: string;
+    steps: ReceiptAgentStepDto[];
+    usage: { promptTokens: number; completionTokens: number; totalTokens: number };
+    durationMs: number;
+  };
+}
+
+export interface ReceiptAiStatusDto {
+  aiEnabled: boolean;
+  provider: 'gemini' | 'openai' | 'mock';
+  model: string;
+}
+
 export interface AuthTokens {
   accessToken: string;
   refreshToken: string;
@@ -491,6 +567,25 @@ export class FinTrackApiClient {
     return this.request<Record<string, unknown>>('/assistant/ocr-receipt', {
       method: 'POST',
       body: formData,
+    }).then((r) => r.data);
+  }
+
+  // ---- RECEIPT AI AGENT ----
+  getReceiptAiStatus() {
+    return this.request<ReceiptAiStatusDto>('/receipts/status').then((r) => r.data);
+  }
+
+  scanReceipt(formData: FormData) {
+    return this.request<ReceiptScanResultDto>('/receipts/scan', {
+      method: 'POST',
+      body: formData,
+    }).then((r) => r.data);
+  }
+
+  confirmScannedReceipt(input: CreateTransactionInput) {
+    return this.request<Record<string, unknown>>('/receipts/confirm', {
+      method: 'POST',
+      body: JSON.stringify(input),
     }).then((r) => r.data);
   }
 

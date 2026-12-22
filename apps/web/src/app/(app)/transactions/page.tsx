@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ScanLine, Sparkles, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState, Skeleton } from '@/components/ui/primitives';
+import { ReceiptScannerModal } from '@/components/receipts/receipt-scanner-modal';
 
 interface TxRow {
   id: string;
@@ -27,6 +28,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -52,10 +54,19 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="p3-title text-2xl sm:text-3xl">Riwayat Transaksi</h1>
-        <p className="text-sm text-[var(--text-secondary)]">Cari, filter, dan kelola seluruh transaksi Anda</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="p3-title text-2xl sm:text-3xl">Riwayat Transaksi</h1>
+          <p className="text-sm text-[var(--text-secondary)]">Cari, filter, dan kelola seluruh transaksi Anda</p>
+        </div>
+        <Button type="button" variant="indigo" onClick={() => setScannerOpen(true)}>
+          <ScanLine className="h-4 w-4" />
+          <span>Scan Nota AI</span>
+          <Sparkles className="h-3.5 w-3.5 opacity-85" />
+        </Button>
       </div>
+
+      <ReceiptScannerModal open={scannerOpen} onClose={() => setScannerOpen(false)} />
 
       <Card className="flex flex-wrap gap-3">
         <input
