@@ -282,13 +282,20 @@ export class ReceiptAgentService {
         addUsage(usage, res.usage);
         receipt = this.normalizeReceipt(res.data);
       } catch (err) {
-        this.logger.warn(`Receipt extraction failed: ${(err as Error).message}`);
+        const msg = (err as Error).message || '';
+        this.logger.warn(`Receipt extraction failed: ${msg}`);
+        const isQuota = /\(429\)/.test(msg);
+        const isBusy = /\(503\)|\(502\)|\(504\)|AbortError|timeout/i.test(msg);
         throw new HttpException(
           {
-            code: 'RECEIPT_AI_FAILED',
-            message: 'AI gagal membaca nota. Pastikan foto jelas, tidak buram, dan coba lagi.',
+            code: isQuota ? 'AI_QUOTA_EXCEEDED' : isBusy ? 'AI_TEMPORARILY_BUSY' : 'RECEIPT_AI_FAILED',
+            message: isQuota
+              ? 'Kuota sementara AI Gemini sedang penuh. Tunggu 1 menit lalu coba lagi.'
+              : isBusy
+                ? 'Server AI Gemini sedang padat. Silakan coba lagi beberapa detik lagi.'
+                : 'AI gagal membaca nota. Pastikan foto jelas, tidak buram, dan coba lagi.',
           },
-          HttpStatus.BAD_GATEWAY,
+          isQuota ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_GATEWAY,
         );
       }
       if (!receipt.isReceipt) {
