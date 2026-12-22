@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ScanLine, Sparkles, Trash2 } from 'lucide-react';
+import { ScanLine, Trash2 } from 'lucide-react';
 import { formatCurrency } from '@fintrack/shared';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
@@ -61,8 +61,7 @@ export default function TransactionsPage() {
         </div>
         <Button type="button" variant="indigo" onClick={() => setScannerOpen(true)}>
           <ScanLine className="h-4 w-4" />
-          <span>Scan Nota AI</span>
-          <Sparkles className="h-3.5 w-3.5 opacity-85" />
+          <span>Scan Nota</span>
         </Button>
       </div>
 

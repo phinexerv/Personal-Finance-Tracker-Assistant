@@ -3,16 +3,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Bot,
   Camera,
-  CheckCircle2,
+  Check,
   ChevronDown,
   ChevronUp,
   ImagePlus,
   Loader2,
+  Pencil,
+  Plus,
   ReceiptText,
   RefreshCw,
-  Sparkles,
+  ScanLine,
+  Trash2,
   X,
 } from 'lucide-react';
 import type { ReceiptScanResultDto } from '@fintrack/api-client';
@@ -33,6 +35,13 @@ interface CategoryOption {
   name: string;
   type: 'INCOME' | 'EXPENSE';
   color: string;
+}
+
+interface EditableReceiptItem {
+  id: string;
+  name: string;
+  quantity: number;
+  total: number;
 }
 
 const MAX_UPLOAD_DIMENSION = 1600;
@@ -79,6 +88,30 @@ async function compressReceiptImage(file: File): Promise<File> {
   }
 }
 
+function buildReceiptNote(
+  items: EditableReceiptItem[],
+  receipt: ReceiptScanResultDto['receipt'],
+): string {
+  const head = `Scan nota${receipt.receiptNumber ? ` #${receipt.receiptNumber}` : ''}`;
+  const validItems = items.filter((i) => i.name.trim() || i.total > 0);
+  if (validItems.length === 0) return head;
+  const currency = receipt.currency || 'IDR';
+  const lines = validItems.map(
+    (i) =>
+      `${i.name.trim() || 'Item'}${i.quantity > 1 ? ` x${i.quantity}` : ''} (${formatCurrency(i.total, currency)})`,
+  );
+  const extras: string[] = [];
+  if (receipt.discount) extras.push(`Diskon -${formatCurrency(receipt.discount, currency)}`);
+  if (receipt.tax) extras.push(`Pajak ${formatCurrency(receipt.tax, currency)}`);
+  if (receipt.serviceCharge) {
+    extras.push(`Service ${formatCurrency(receipt.serviceCharge, currency)}`);
+  }
+  return `${head} • ${validItems.length} item: ${lines.join(', ')}${extras.length ? ` • ${extras.join(', ')}` : ''}`.slice(
+    0,
+    1000,
+  );
+}
+
 export function ReceiptScannerModal({
   open,
   onClose,
@@ -98,8 +131,9 @@ export function ReceiptScannerModal({
   const [saving, setSaving] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState<ReceiptScanResultDto | null>(null);
-  const [showSteps, setShowSteps] = useState(false);
   const [showItems, setShowItems] = useState(true);
+  const [editingItems, setEditingItems] = useState(false);
+  const [editableItems, setEditableItems] = useState<EditableReceiptItem[]>([]);
 
   // Editable confirmation form state
   const [amount, setAmount] = useState('');
@@ -133,16 +167,70 @@ export function ReceiptScannerModal({
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
     setResult(null);
+    setEditableItems([]);
+    setEditingItems(false);
     setAmount('');
     setMerchant('');
     setNote('');
-    setShowSteps(false);
     setShowItems(true);
   }
 
   function handleClose() {
     resetScan();
     onClose();
+  }
+
+  function syncItemsToTotalAndNote(
+    nextItems: EditableReceiptItem[],
+    scanResult: ReceiptScanResultDto,
+  ) {
+    setEditableItems(nextItems);
+    const itemsSum = nextItems.reduce((sum, item) => sum + Math.max(0, Number(item.total) || 0), 0);
+    const computedTotal = Math.max(
+      0,
+      Math.round(
+        itemsSum +
+          (scanResult.receipt.tax ?? 0) +
+          (scanResult.receipt.serviceCharge ?? 0) -
+          (scanResult.receipt.discount ?? 0) +
+          (scanResult.receipt.rounding ?? 0),
+      ),
+    );
+    if (nextItems.length > 0) {
+      setAmount(String(computedTotal));
+    }
+    setNote(buildReceiptNote(nextItems, scanResult.receipt));
+  }
+
+  function handleUpdateItem(
+    id: string,
+    patch: Partial<Pick<EditableReceiptItem, 'name' | 'quantity' | 'total'>>,
+  ) {
+    if (!result) return;
+    const next = editableItems.map((item) => (item.id === id ? { ...item, ...patch } : item));
+    syncItemsToTotalAndNote(next, result);
+  }
+
+  function handleDeleteItem(id: string) {
+    if (!result) return;
+    const next = editableItems.filter((item) => item.id !== id);
+    syncItemsToTotalAndNote(next, result);
+  }
+
+  function handleAddItem() {
+    if (!result) return;
+    const next: EditableReceiptItem[] = [
+      ...editableItems,
+      {
+        id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: '',
+        quantity: 1,
+        total: 0,
+      },
+    ];
+    setShowItems(true);
+    setEditingItems(true);
+    syncItemsToTotalAndNote(next, result);
   }
 
   async function processFile(rawFile: File) {
@@ -155,6 +243,8 @@ export function ReceiptScannerModal({
     const localUrl = URL.createObjectURL(rawFile);
     setPreviewUrl(localUrl);
     setResult(null);
+    setEditableItems([]);
+    setEditingItems(false);
     setScanning(true);
 
     try {
@@ -165,6 +255,14 @@ export function ReceiptScannerModal({
       const scanRes = await apiClient.scanReceipt(fd);
       setResult(scanRes);
 
+      const initialItems: EditableReceiptItem[] = scanRes.receipt.items.map((item, idx) => ({
+        id: `item-${idx}-${Date.now()}`,
+        name: item.name,
+        quantity: Math.max(1, Math.round(item.quantity || 1)),
+        total: Math.max(0, Math.round(item.total || 0)),
+      }));
+      setEditableItems(initialItems);
+
       setAmount(
         scanRes.suggestion.amount
           ? String(Math.round(Number(scanRes.suggestion.amount)))
@@ -172,17 +270,14 @@ export function ReceiptScannerModal({
       );
       setDate(scanRes.suggestion.date);
       setMerchant(scanRes.suggestion.merchant);
-      setNote(scanRes.suggestion.note);
+      setNote(buildReceiptNote(initialItems, scanRes.receipt));
       setCategoryId(scanRes.suggestion.categoryId ?? categories[0]?.id ?? '');
       setAccountId(scanRes.suggestion.accountId ?? accounts[0]?.id ?? '');
 
       if (scanRes.agent.mode === 'demo') {
-        toast('Scan selesai (Mode Demo — GEMINI_API_KEY belum aktif di server)', 'info');
+        toast('Scan selesai (Mode Demo)', 'info');
       } else {
-        toast(
-          `Nota ${scanRes.receipt.merchant} berhasil dibaca AI (${Math.round(scanRes.receipt.confidence * 100)}%)`,
-          'success',
-        );
+        toast(`Nota ${scanRes.receipt.merchant} berhasil dibaca`, 'success');
       }
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal memindai nota', 'error');
@@ -217,7 +312,7 @@ export function ReceiptScannerModal({
         merchant: merchant.trim() || undefined,
         note: note.trim() || undefined,
       });
-      toast('Transaksi dari scan nota AI berhasil disimpan!', 'success');
+      toast('Transaksi dari scan nota berhasil disimpan!', 'success');
       triggerRefresh();
       handleClose();
     } catch (err) {
@@ -228,13 +323,18 @@ export function ReceiptScannerModal({
   }
 
   const confidencePct = result ? Math.round(result.receipt.confidence * 100) : 0;
+  const currencyCode = result?.receipt.currency || 'IDR';
+  const editableItemsSum = editableItems.reduce(
+    (sum, item) => sum + Math.max(0, Number(item.total) || 0),
+    0,
+  );
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-md p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Scan Nota Belanja dengan AI Agent"
+      aria-label="Scan Nota Belanja"
       onClick={handleClose}
     >
       <div
@@ -248,12 +348,12 @@ export function ReceiptScannerModal({
         <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2528D0] to-[#7C3AED] text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
+              <ScanLine className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="ios-title text-base sm:text-lg leading-tight">Scan Nota AI Agent</h2>
+              <h2 className="ios-title text-base sm:text-lg leading-tight">Scan Nota Belanja</h2>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Baca item, validasi total, cocokkan kategori &amp; dompet otomatis
+                Baca item, total, kategori &amp; dompet secara otomatis
               </p>
             </div>
           </div>
@@ -338,14 +438,12 @@ export function ReceiptScannerModal({
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-[var(--text-secondary)] dark:border-white/10 dark:bg-[#151B32]">
-              <p className="font-semibold text-[var(--text-primary)] flex items-center gap-1.5 mb-1.5">
-                <Bot className="h-3.5 w-3.5 text-primary" />
-                Apa yang dikerjakan Agen AI saat scan nota?
+              <p className="font-semibold text-[var(--text-primary)] mb-1">
+                Tips agar hasil scan makin akurat:
               </p>
               <ul className="space-y-1 list-disc pl-4">
-                <li>Membaca rincian item, pajak, diskon, dan grand total dengan Multimodal Vision LLM.</li>
-                <li>Memverifikasi hitungan item vs total &amp; otomatis membaca ulang jika ada selisih.</li>
-                <li>Mengingat riwayat merchant Anda, mencocokkan dompet bayar, dan mendeteksi nota ganda.</li>
+                <li>Pastikan seluruh nota (nama toko, daftar item, dan total) terlihat jelas.</li>
+                <li>Anda tetap dapat mengubah rincian item, nominal, kategori, dan dompet sebelum menyimpan.</li>
               </ul>
             </div>
           </div>
@@ -364,10 +462,10 @@ export function ReceiptScannerModal({
             )}
             <div>
               <p className="text-sm font-bold text-[var(--text-primary)]">
-                Agen AI sedang menganalisis nota...
+                Sedang membaca nota...
               </p>
               <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Membaca item &amp; total → validasi aritmatika → cek riwayat merchant &amp; duplikat
+                Membaca rincian item, total, kategori &amp; metode pembayaran
               </p>
             </div>
           </div>
@@ -394,16 +492,8 @@ export function ReceiptScannerModal({
                         : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                     }`}
                   >
-                    <Sparkles className="h-2.5 w-2.5" />
-                    {result.agent.mode === 'ai'
-                      ? `${result.agent.provider.toUpperCase()} • ${confidencePct}% yakin`
-                      : 'Mode Demo'}
+                    {result.agent.mode === 'ai' ? `Akurasi ${confidencePct}%` : 'Mode Demo'}
                   </span>
-                  {result.validation.correctedByAgent && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
-                      Dikoreksi Agen
-                    </span>
-                  )}
                   {result.receipt.paymentMethod && (
                     <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-300">
                       {result.receipt.paymentMethod}
@@ -411,11 +501,10 @@ export function ReceiptScannerModal({
                   )}
                 </div>
                 <p className="truncate text-sm font-bold text-[var(--text-primary)]">
-                  {result.receipt.merchant}
+                  {merchant || result.receipt.merchant}
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  {result.receipt.items.length} item terbaca • selesai dalam{' '}
-                  {(result.agent.durationMs / 1000).toFixed(1)} dtk
+                  {editableItems.length} item terbaca
                 </p>
               </div>
               <button
@@ -449,24 +538,131 @@ export function ReceiptScannerModal({
               </div>
             )}
 
-            {/* Collapsible Receipt Items Breakdown */}
-            {result.receipt.items.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden dark:border-white/10 dark:bg-[#151B32]">
+            {/* Editable Receipt Items Breakdown */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden dark:border-white/10 dark:bg-[#151B32]">
+              <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
                 <button
                   type="button"
                   onClick={() => setShowItems((v) => !v)}
-                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--text-primary)]"
+                  className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]"
                 >
-                  <span>Rincian Item Nota ({result.receipt.items.length})</span>
+                  <span>Rincian Item Nota ({editableItems.length})</span>
                   {showItems ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                 </button>
-                {showItems && (
-                  <div className="border-t border-slate-200 px-3.5 py-2.5 text-xs space-y-1.5 dark:border-white/10">
-                    <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
-                      {result.receipt.items.map((item, idx) => (
-                        <div key={idx} className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowItems(true);
+                    setEditingItems((v) => !v);
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                    editingItems
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'border border-slate-200 bg-white text-[var(--text-primary)] hover:bg-slate-100 dark:border-white/15 dark:bg-[#1C2340] dark:hover:bg-[#252D4F]'
+                  }`}
+                >
+                  {editingItems ? (
+                    <>
+                      <Check className="h-3 w-3" />
+                      Selesai Ubah
+                    </>
+                  ) : (
+                    <>
+                      <Pencil className="h-3 w-3" />
+                      Ubah Rincian
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {showItems && (
+                <div className="border-t border-slate-200 px-3.5 py-2.5 text-xs space-y-2 dark:border-white/10">
+                  {editingItems ? (
+                    <div className="space-y-2">
+                      {editableItems.length === 0 ? (
+                        <p className="text-center py-2 text-[11px] text-[var(--text-secondary)]">
+                          Belum ada item. Klik &ldquo;Tambah Item&rdquo; untuk menambahkan rincian nota.
+                        </p>
+                      ) : (
+                        <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                          {editableItems.map((item) => (
+                            <div
+                              key={item.id}
+                              className="grid grid-cols-[1fr_56px_96px_28px] items-center gap-1.5"
+                            >
+                              <input
+                                type="text"
+                                value={item.name}
+                                placeholder="Nama item"
+                                aria-label="Nama item"
+                                onChange={(e) =>
+                                  handleUpdateItem(item.id, { name: e.target.value })
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-[#0F1426] dark:text-white"
+                              />
+                              <input
+                                type="number"
+                                min={1}
+                                value={item.quantity}
+                                aria-label="Jumlah item"
+                                title="Qty"
+                                onChange={(e) =>
+                                  handleUpdateItem(item.id, {
+                                    quantity: Math.max(1, parseInt(e.target.value || '1', 10) || 1),
+                                  })
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs tabular-nums text-slate-900 dark:border-white/15 dark:bg-[#0F1426] dark:text-white"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                value={item.total}
+                                aria-label="Harga subtotal item"
+                                title="Harga total item"
+                                onChange={(e) =>
+                                  handleUpdateItem(item.id, {
+                                    total: Math.max(0, Number(e.target.value || 0)),
+                                  })
+                                }
+                                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-xs font-semibold tabular-nums text-slate-900 dark:border-white/15 dark:bg-[#0F1426] dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteItem(item.id)}
+                                aria-label="Hapus item"
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-red-500/15 hover:text-red-500"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200 dark:border-white/10">
+                        <button
+                          type="button"
+                          onClick={handleAddItem}
+                          className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary/20"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Tambah Item
+                        </button>
+                        <span className="text-[11px] font-semibold tabular-nums text-[var(--text-secondary)]">
+                          Subtotal: {formatCurrency(editableItemsSum, currencyCode)}
+                        </span>
+                      </div>
+                    </div>
+                  ) : editableItems.length === 0 ? (
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                      Tidak ada rincian item terbaca. Klik <strong>Ubah Rincian</strong> jika ingin menambahkan item.
+                    </p>
+                  ) : (
+                    <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                      {editableItems.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between gap-2">
                           <span className="truncate text-[var(--text-primary)]">
-                            {item.name}
+                            {item.name || 'Item'}
                             {item.quantity > 1 && (
                               <span className="ml-1 text-[var(--text-secondary)]">
                                 x{item.quantity}
@@ -474,80 +670,41 @@ export function ReceiptScannerModal({
                             )}
                           </span>
                           <span className="shrink-0 font-semibold tabular-nums">
-                            {formatCurrency(item.total, result.receipt.currency || 'IDR')}
+                            {formatCurrency(item.total, currencyCode)}
                           </span>
                         </div>
                       ))}
                     </div>
-                    {(result.receipt.tax || result.receipt.serviceCharge || result.receipt.discount) && (
-                      <div className="border-t border-slate-200 pt-1.5 space-y-0.5 text-[11px] text-[var(--text-secondary)] dark:border-white/10">
-                        {result.receipt.tax ? (
-                          <div className="flex justify-between">
-                            <span>Pajak (PPN/PB1)</span>
-                            <span className="tabular-nums">
-                              {formatCurrency(result.receipt.tax, result.receipt.currency || 'IDR')}
-                            </span>
-                          </div>
-                        ) : null}
-                        {result.receipt.serviceCharge ? (
-                          <div className="flex justify-between">
-                            <span>Service Charge</span>
-                            <span className="tabular-nums">
-                              {formatCurrency(
-                                result.receipt.serviceCharge,
-                                result.receipt.currency || 'IDR',
-                              )}
-                            </span>
-                          </div>
-                        ) : null}
-                        {result.receipt.discount ? (
-                          <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
-                            <span>Diskon / Promo</span>
-                            <span className="tabular-nums">
-                              -{formatCurrency(result.receipt.discount, result.receipt.currency || 'IDR')}
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
 
-            {/* Collapsible AI Agent Reasoning Steps */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 overflow-hidden dark:border-white/10 dark:bg-[#151B32]">
-              <button
-                type="button"
-                onClick={() => setShowSteps((v) => !v)}
-                className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--text-primary)]"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Bot className="h-3.5 w-3.5 text-primary" />
-                  Jejak Penalaran Agen AI ({result.agent.steps.length} langkah)
-                </span>
-                {showSteps ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </button>
-              {showSteps && (
-                <div className="border-t border-slate-200 px-3.5 py-2.5 space-y-2 text-xs dark:border-white/10">
-                  {result.agent.steps.map((step) => (
-                    <div key={step.id} className="flex items-start gap-2">
-                      {step.status === 'done' ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5 text-emerald-500" />
-                      ) : step.status === 'warning' ? (
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-500" />
-                      ) : (
-                        <span className="h-3.5 w-3.5 shrink-0 mt-0.5 rounded-full border border-slate-400 inline-block" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-[var(--text-primary)]">{step.label}</p>
-                        <p className="text-[11px] text-[var(--text-secondary)]">{step.detail}</p>
-                      </div>
-                      <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-secondary)]">
-                        {step.durationMs}ms
-                      </span>
+                  {(result.receipt.tax || result.receipt.serviceCharge || result.receipt.discount) && (
+                    <div className="border-t border-slate-200 pt-1.5 space-y-0.5 text-[11px] text-[var(--text-secondary)] dark:border-white/10">
+                      {result.receipt.tax ? (
+                        <div className="flex justify-between">
+                          <span>Pajak (PPN/PB1)</span>
+                          <span className="tabular-nums">
+                            {formatCurrency(result.receipt.tax, currencyCode)}
+                          </span>
+                        </div>
+                      ) : null}
+                      {result.receipt.serviceCharge ? (
+                        <div className="flex justify-between">
+                          <span>Service Charge</span>
+                          <span className="tabular-nums">
+                            {formatCurrency(result.receipt.serviceCharge, currencyCode)}
+                          </span>
+                        </div>
+                      ) : null}
+                      {result.receipt.discount ? (
+                        <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                          <span>Diskon / Promo</span>
+                          <span className="tabular-nums">
+                            -{formatCurrency(result.receipt.discount, currencyCode)}
+                          </span>
+                        </div>
+                      ) : null}
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
@@ -634,7 +791,7 @@ export function ReceiptScannerModal({
 
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)]">
-                  Catatan (otomatis terisi rincian item)
+                  Catatan (otomatis mengikuti rincian item)
                 </label>
                 <textarea
                   rows={2}

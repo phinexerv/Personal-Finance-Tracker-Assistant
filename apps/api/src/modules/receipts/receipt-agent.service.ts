@@ -860,7 +860,7 @@ export class ReceiptAgentService {
   // Helpers
   // =========================================================
   private buildNote(r: ParsedReceipt): string {
-    const head = `Scan nota AI${r.receiptNumber ? ` #${r.receiptNumber}` : ''}`;
+    const head = `Scan nota${r.receiptNumber ? ` #${r.receiptNumber}` : ''}`;
     if (r.items.length === 0) return head;
     const lines = r.items.map(
       (i) => `${i.name}${i.quantity > 1 ? ` x${i.quantity}` : ''} (${fmtIdr(i.total)})`,

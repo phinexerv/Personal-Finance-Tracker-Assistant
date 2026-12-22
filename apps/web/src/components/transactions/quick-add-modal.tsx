@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ScanLine, Sparkles, X } from 'lucide-react';
+import { ScanLine, X } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useAppContext } from '@/components/providers';
 import { Button } from '@/components/ui/primitives';
@@ -130,8 +130,7 @@ export function QuickAddTransactionModal({
               className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2528D0] to-[#7C3AED] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-90 active:scale-95 transition-all"
             >
               <ScanLine className="h-3.5 w-3.5" />
-              <span>Scan Nota AI</span>
-              <Sparkles className="h-3 w-3 opacity-85" />
+              <span>Scan Nota</span>
             </button>
             <button
               type="button"
