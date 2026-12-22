@@ -255,140 +255,20 @@ export default function GoalsPage() {
         </p>
       </div>
 
-      {/* Top Row: Concentric Radial Goals Progress + Planner Card */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+      {/* Main 2-Column Layout: Left = Progress + Goal Cards, Right = Planner */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-7 space-y-5">
           <GoalsConcentricCard goals={goals} currency={goals[0]?.currency ?? 'IDR'} />
-        </div>
 
-        <div className="lg:col-span-5 flex flex-col justify-between gap-5">
-          <Card className="flex flex-col justify-between h-full">
-            <div>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="ios-title text-lg">Rencanakan Target Baru</h2>
-                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Pilih durasi fleksibel (mulai 1 bulan) atau tenggat kustom — Finance Fleur
-                    menghitung saran setoran otomatis.
-                  </p>
-                </div>
-                <span className="ios-glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary">
-                  <Target className="h-4 w-4" />
-                </span>
-              </div>
-
-              <form onSubmit={handleCreateGoal} className="mt-4 space-y-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama target (mis. Dana Darurat 1 Bulan, Laptop Baru)"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <CurrencyInput
-                    required
-                    currency="IDR"
-                    placeholder="Nominal target"
-                    value={targetAmount}
-                    onValueChange={(canonical) => setTargetAmount(canonical)}
-                  />
-                  <CurrencyInput
-                    currency="IDR"
-                    placeholder="Saldo awal (opsional)"
-                    value={initialAmount}
-                    onValueChange={(canonical) => setInitialAmount(canonical)}
-                  />
-                </div>
-
-                {/* Flexible Duration Presets (1 Bulan .. 24 Bulan) */}
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                      Durasi Target Fleksibel
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
-                      <Calendar className="h-3 w-3" />
-                      {deadline || 'Tanpa tenggat'}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {DURATION_PRESETS.map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleSelectCreateMonths(m)}
-                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
-                          selectedMonths === m
-                            ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-sm'
-                            : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                        }`}
-                      >
-                        {m} Bulan
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
-                    Atau Pilih Tanggal Tenggat Kustom
-                  </label>
-                  <input
-                    type="date"
-                    value={deadline}
-                    onChange={(e) => {
-                      setDeadline(e.target.value);
-                      setSelectedMonths(null);
-                    }}
-                    className="w-full rounded-2xl border border-border px-3.5 py-2 text-sm"
-                  />
-                </div>
-
-                {createPreview && (
-                  <div className="rounded-2xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs tabular-nums">
-                    <span className="text-[var(--text-secondary)]">Estimasi setoran ideal: </span>
-                    {createPreview.monthsLeft <= 1 ? (
-                      <strong className="text-primary">
-                        {formatCurrency(createPreview.perDay, 'IDR')}/hari •{' '}
-                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu
-                      </strong>
-                    ) : (
-                      <strong className="text-primary">
-                        {formatCurrency(createPreview.perMonth, 'IDR')}/bulan (≈{' '}
-                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu)
-                      </strong>
-                    )}
-                  </div>
-                )}
-
-                <Button type="submit" className="w-full" size="lg">
-                  <Plus className="h-4 w-4" />
-                  Tambah Target
-                </Button>
-              </form>
-            </div>
-
-            <div className="mt-4 border-t border-[var(--hairline)] pt-3 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-              <span>Alokasikan dana dari rekening atau e-wallet Anda</span>
-              <Link href="/wallets" className="font-semibold text-primary hover:underline">
-                Kelola Dompet →
-              </Link>
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      {/* Individual Goal Cards */}
-      {goals.length === 0 ? (
-        <EmptyState
-          title="Belum ada target tabungan"
-          description="Buat target pertama Anda pada formulir di atas — mulai dari durasi 1 bulan hingga jangka panjang."
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {goals.map((g) => {
+          {/* Individual Goal Cards */}
+          {goals.length === 0 ? (
+            <EmptyState
+              title="Belum ada target tabungan"
+              description="Buat target pertama Anda pada formulir di samping — mulai dari durasi 1 bulan hingga jangka panjang."
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {goals.map((g) => {
             const isEditing = editingId === g.id;
             const isConfirmDelete = confirmDeleteId === g.id;
             const cardBreakdown = computeFlexibleSuggestions(
@@ -658,8 +538,128 @@ export default function GoalsPage() {
               </Card>
             );
           })}
+            </div>
+          )}
         </div>
-      )}
+
+        <div className="lg:col-span-5 lg:sticky lg:top-6">
+          <Card className="flex flex-col justify-between">
+            <div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="ios-title text-lg">Rencanakan Target Baru</h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Pilih durasi fleksibel (mulai 1 bulan) atau tenggat kustom — Finance Fleur
+                    menghitung saran setoran otomatis.
+                  </p>
+                </div>
+                <span className="ios-glass-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary">
+                  <Target className="h-4 w-4" />
+                </span>
+              </div>
+
+              <form onSubmit={handleCreateGoal} className="mt-4 space-y-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama target (mis. Dana Darurat 1 Bulan, Laptop Baru)"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full rounded-2xl border border-border px-3.5 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <CurrencyInput
+                    required
+                    currency="IDR"
+                    placeholder="Nominal target"
+                    value={targetAmount}
+                    onValueChange={(canonical) => setTargetAmount(canonical)}
+                  />
+                  <CurrencyInput
+                    currency="IDR"
+                    placeholder="Saldo awal (opsional)"
+                    value={initialAmount}
+                    onValueChange={(canonical) => setInitialAmount(canonical)}
+                  />
+                </div>
+
+                {/* Flexible Duration Presets (1 Bulan .. 24 Bulan) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                      Durasi Target Fleksibel
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
+                      <Calendar className="h-3 w-3" />
+                      {deadline || 'Tanpa tenggat'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {DURATION_PRESETS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => handleSelectCreateMonths(m)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-all ${
+                          selectedMonths === m
+                            ? 'bg-[#0B0D14] dark:bg-gradient-to-r dark:from-[#2528D0] dark:to-[#7C3AED] text-white shadow-sm'
+                            : 'ios-glass-pill text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {m} Bulan
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    Atau Pilih Tanggal Tenggat Kustom
+                  </label>
+                  <input
+                    type="date"
+                    value={deadline}
+                    onChange={(e) => {
+                      setDeadline(e.target.value);
+                      setSelectedMonths(null);
+                    }}
+                    className="w-full rounded-2xl border border-border px-3.5 py-2 text-sm"
+                  />
+                </div>
+
+                {createPreview && (
+                  <div className="rounded-2xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs tabular-nums">
+                    <span className="text-[var(--text-secondary)]">Estimasi setoran ideal: </span>
+                    {createPreview.monthsLeft <= 1 ? (
+                      <strong className="text-primary">
+                        {formatCurrency(createPreview.perDay, 'IDR')}/hari •{' '}
+                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu
+                      </strong>
+                    ) : (
+                      <strong className="text-primary">
+                        {formatCurrency(createPreview.perMonth, 'IDR')}/bulan (≈{' '}
+                        {formatCurrency(createPreview.perWeek, 'IDR')}/minggu)
+                      </strong>
+                    )}
+                  </div>
+                )}
+
+                <Button type="submit" className="w-full" size="lg">
+                  <Plus className="h-4 w-4" />
+                  Tambah Target
+                </Button>
+              </form>
+            </div>
+
+            <div className="mt-4 border-t border-[var(--hairline)] pt-3 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+              <span>Alokasikan dana dari rekening atau e-wallet Anda</span>
+              <Link href="/wallets" className="font-semibold text-primary hover:underline">
+                Kelola Dompet →
+              </Link>
+            </div>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
