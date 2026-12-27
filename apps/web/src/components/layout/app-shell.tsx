@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { apiClient, hasStoredSession } from '@/lib/api';
 import { clearClientCache, extractUserProfile } from '@/lib/cache';
+import { isLoginGmailGisEnabled, requestLoginGmailReadToken } from '@/lib/gmail-gis';
 import { useAppContext } from '@/components/providers';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { QuickAddTransactionModal } from '@/components/transactions/quick-add-modal';
@@ -70,8 +71,17 @@ function getInitials(name: string): string {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, toggleTheme, hideBalances, toggleHideBalances, refreshTick, profile, updateProfile, toast } =
-    useAppContext();
+  const {
+    theme,
+    toggleTheme,
+    hideBalances,
+    toggleHideBalances,
+    refreshTick,
+    triggerRefresh,
+    profile,
+    updateProfile,
+    toast,
+  } = useAppContext();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -131,6 +141,72 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => undefined);
   }, [router, refreshTick, pathname]);
+
+  // Otomatis baca email pemasukan & pengeluaran dari akun yang sedang login (ringan & ter-throttle)
+  useEffect(() => {
+    if (!hasStoredSession()) return;
+    const LAST_RUN_KEY = 'fintrack_last_auto_email_sync_ms';
+    const TEN_MINUTES = 10 * 60 * 1000;
+    let forceFromLogin = false;
+
+    try {
+      if (window.sessionStorage.getItem('fintrack_auto_email_sync') === '1') {
+        window.sessionStorage.removeItem('fintrack_auto_email_sync');
+        forceFromLogin = true;
+      }
+      const lastMs = Number(window.sessionStorage.getItem(LAST_RUN_KEY) || 0);
+      if (!forceFromLogin && lastMs > 0 && Date.now() - lastMs < TEN_MINUTES) {
+        return;
+      }
+      window.sessionStorage.setItem(LAST_RUN_KEY, String(Date.now()));
+    } catch {
+      // ignore storage errors
+    }
+
+    const timer = window.setTimeout(() => {
+      apiClient
+        .autoSyncLoginEmail(forceFromLogin)
+        .then(async (res) => {
+          let newDetected = res.totalNewDetected;
+          let autoImported = res.totalAutoImported;
+
+          // Jika akses Gmail akun login perlu penyegaran senyap via Google Identity Services
+          if (res.primaryNeedsReauth && res.loginEmail && isLoginGmailGisEnabled()) {
+            try {
+              const tokenRes = await requestLoginGmailReadToken(res.loginEmail, { silent: true });
+              const synced = await apiClient.connectGmailAccessToken({
+                accessToken: tokenRes.accessToken,
+                expiresInSeconds: tokenRes.expiresInSeconds,
+                syncImmediately: true,
+                daysBack: 14,
+              });
+              if (synced.syncResult) {
+                newDetected += synced.syncResult.detectedCount;
+                autoImported += synced.syncResult.autoImportedCount;
+              }
+            } catch {
+              // Abaikan diam-diam jika browser memblokir silent token refresh
+            }
+          }
+
+          if (autoImported > 0) {
+            triggerRefresh();
+            toast(
+              `Email Bank: ${autoImported} transaksi dari ${res.loginEmail || 'email login'} otomatis dicatat ke dompet.`,
+              'success',
+            );
+          } else if (newDetected > 0) {
+            toast(
+              `Email Bank: ${newDetected} transaksi baru terdeteksi dari email login Anda. Buka menu Email Bank untuk konfirmasi.`,
+              'info',
+            );
+          }
+        })
+        .catch(() => undefined);
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [profile?.email, toast, triggerRefresh]);
 
   const displayName = profile?.fullName || 'Memuat Profil...';
   const displaySub = profile?.email || 'Edit profil';

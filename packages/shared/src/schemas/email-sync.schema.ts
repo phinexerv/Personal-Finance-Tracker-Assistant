@@ -57,6 +57,15 @@ export const syncEmailAccountSchema = z.object({
   maxMessages: z.coerce.number().int().min(1).max(60).default(35),
 });
 
+export const connectGmailTokenSchema = z.object({
+  accessToken: z.string().trim().min(10, 'Token akses Gmail tidak valid'),
+  expiresInSeconds: z.coerce.number().int().min(60).max(86400).default(3500),
+  label: z.string().trim().min(1).max(100).optional(),
+  autoImport: z.boolean().optional(),
+  syncImmediately: z.boolean().default(true),
+  daysBack: z.coerce.number().int().min(1).max(90).default(14),
+});
+
 export const parseManualEmailSchema = z.object({
   from: z.string().trim().min(1, 'Pengirim email wajib diisi').max(255),
   subject: z.string().trim().min(1, 'Subjek email wajib diisi').max(300),
@@ -88,6 +97,7 @@ export const emailItemsQuerySchema = z.object({
 export type ConnectImapEmailAccountInput = z.infer<typeof connectImapEmailAccountSchema>;
 export type UpdateEmailAccountInput = z.infer<typeof updateEmailAccountSchema>;
 export type SyncEmailAccountInput = z.infer<typeof syncEmailAccountSchema>;
+export type ConnectGmailTokenInput = z.infer<typeof connectGmailTokenSchema>;
 export type ParseManualEmailInput = z.infer<typeof parseManualEmailSchema>;
 export type ConfirmEmailTransactionInput = z.infer<typeof confirmEmailTransactionSchema>;
 export type EmailItemsQueryInput = z.infer<typeof emailItemsQuerySchema>;

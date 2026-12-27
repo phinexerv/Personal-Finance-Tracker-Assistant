@@ -18,6 +18,8 @@ interface WalletOption {
 export function ConnectEmailModal({
   open,
   loginEmail,
+  prefillEmail,
+  prefillLabel,
   gmailOAuthEnabled,
   wallets,
   onClose,
@@ -26,6 +28,8 @@ export function ConnectEmailModal({
 }: {
   open: boolean;
   loginEmail?: string | null;
+  prefillEmail?: string | null;
+  prefillLabel?: string | null;
   gmailOAuthEnabled: boolean;
   wallets: WalletOption[];
   onClose: () => void;
@@ -45,16 +49,28 @@ export function ConnectEmailModal({
 
   useEffect(() => {
     if (!open) return;
-    setMode(gmailOAuthEnabled ? 'gmail_oauth' : 'imap');
-    setProvider('IMAP_GMAIL');
-    setEmail('');
-    setLabel('Email m-Banking');
-    setImapHost('imap.gmail.com');
-    setImapPort(993);
+    setMode('imap');
+    const targetEmail = prefillEmail || '';
+    const isOutlook = /@(outlook|hotmail|live)\./i.test(targetEmail);
+    const isYahoo = /@yahoo\./i.test(targetEmail);
+    const isIcloud = /@(icloud|me)\./i.test(targetEmail);
+    const nextProvider = isOutlook
+      ? 'IMAP_OUTLOOK'
+      : isYahoo
+        ? 'IMAP_YAHOO'
+        : isIcloud
+          ? 'IMAP_ICLOUD'
+          : 'IMAP_GMAIL';
+    const preset = IMAP_PROVIDER_PRESETS.find((p) => p.provider === nextProvider);
+    setProvider(nextProvider);
+    setEmail(targetEmail);
+    setLabel(prefillLabel || (targetEmail === loginEmail ? 'Email Login Utama' : 'Email m-Banking'));
+    setImapHost(preset?.imapHost || 'imap.gmail.com');
+    setImapPort(preset?.imapPort || 993);
     setAppPassword('');
     setDefaultAccountId('');
-    setAutoImport(false);
-  }, [open, gmailOAuthEnabled]);
+    setAutoImport(true);
+  }, [open, prefillEmail, prefillLabel, loginEmail]);
 
   if (!open) return null;
 

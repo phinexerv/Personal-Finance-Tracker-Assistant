@@ -10,6 +10,7 @@ import {
   parseBankEmail,
   toFixedMoneyString,
   type ConfirmEmailTransactionInput,
+  type ConnectGmailTokenInput,
   type ConnectImapEmailAccountInput,
   type EmailItemsQueryInput,
   type ParseManualEmailInput,
@@ -58,26 +59,269 @@ export class EmailSyncService {
     @Optional() private readonly transactionsService?: TransactionsService,
   ) {}
 
-  getCapabilities() {
+  async getCapabilities(userId: string) {
     const env = getEnv();
+    const [user, accounts] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true, authProvider: true },
+      }),
+      this.prisma.emailAccount.findMany({
+        where: { userId, deletedAt: null },
+        select: {
+          id: true,
+          email: true,
+          provider: true,
+          status: true,
+          encryptedCredentials: true,
+          lastSyncedAt: true,
+          autoImport: true,
+        },
+      }),
+    ]);
+
+    const loginEmail = user?.email?.toLowerCase() ?? null;
+    const primary = loginEmail
+      ? accounts.find((a) => a.email.toLowerCase() === loginEmail) ?? null
+      : null;
+
+    let primaryNeedsReauth = false;
+    if (primary && primary.provider === 'GMAIL_OAUTH') {
+      try {
+        const creds = this.decryptCredentials(primary.encryptedCredentials);
+        if (
+          creds.kind === 'gmail_oauth' &&
+          !creds.refreshToken &&
+          Date.now() > creds.expiresAt - 60_000
+        ) {
+          primaryNeedsReauth = true;
+        }
+      } catch {
+        primaryNeedsReauth = true;
+      }
+    }
+
     return {
       gmailOAuthEnabled: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      gmailGisEnabled: Boolean(env.GOOGLE_CLIENT_ID),
       imapEnabled: true,
+      loginEmail,
+      authProvider: user?.authProvider ?? 'LOCAL',
+      primaryAccountId: primary?.id ?? null,
+      primaryConnected: Boolean(primary),
+      primaryNeedsReauth,
       presets: IMAP_PROVIDER_PRESETS,
     };
   }
 
   async listAccounts(userId: string) {
-    const accounts = await this.prisma.emailAccount.findMany({
-      where: { userId, deletedAt: null },
-      include: {
-        defaultAccount: { select: { id: true, name: true, currency: true, institutionName: true } },
-        _count: { select: { parsedItems: true } },
-      },
-      orderBy: { createdAt: 'desc' },
+    const [user, accounts] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+      this.prisma.emailAccount.findMany({
+        where: { userId, deletedAt: null },
+        include: {
+          defaultAccount: {
+            select: { id: true, name: true, currency: true, institutionName: true },
+          },
+          _count: { select: { parsedItems: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const loginEmail = user?.email?.toLowerCase() ?? '';
+    return accounts
+      .map((a) => ({
+        ...this.serializeEmailAccount(a),
+        isLoginEmail: Boolean(loginEmail && a.email.toLowerCase() === loginEmail),
+      }))
+      .sort((a, b) => Number(b.isLoginEmail) - Number(a.isLoginEmail));
+  }
+
+  /**
+   * Menghubungkan akun Gmail menggunakan access token dari Google Identity Services (tanpa perlu
+   * login ulang akun berbeda / tanpa App Password) lalu langsung memindai email pemasukan & pengeluaran.
+   */
+  async connectGmailAccessToken(userId: string, input: ConnectGmailTokenInput) {
+    let gmailAddress: string;
+    try {
+      gmailAddress = await fetchGmailProfileEmail(input.accessToken);
+    } catch (err) {
+      throw new BadRequestException({
+        code: 'GMAIL_TOKEN_INVALID',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Gagal memverifikasi akses Gmail. Pastikan izin baca email disetujui.',
+      });
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    });
+    const isLoginEmail = user?.email?.toLowerCase() === gmailAddress.toLowerCase();
+
+    const existing = await this.prisma.emailAccount.findFirst({
+      where: { userId, email: gmailAddress },
     });
 
-    return accounts.map((a) => this.serializeEmailAccount(a));
+    let preservedRefreshToken = '';
+    if (existing) {
+      try {
+        const prev = this.decryptCredentials(existing.encryptedCredentials);
+        if (prev.kind === 'gmail_oauth' && prev.refreshToken) {
+          preservedRefreshToken = prev.refreshToken;
+        }
+      } catch {
+        // ignore decrypt error
+      }
+    }
+
+    const encryptedCredentials = this.encryptCredentials({
+      kind: 'gmail_oauth',
+      accessToken: input.accessToken,
+      refreshToken: preservedRefreshToken,
+      expiresAt: Date.now() + input.expiresInSeconds * 1000,
+    });
+
+    const saved = existing
+      ? await this.prisma.emailAccount.update({
+          where: { id: existing.id },
+          data: {
+            provider: 'GMAIL_OAUTH',
+            status: 'ACTIVE',
+            ...(input.label ? { label: input.label } : {}),
+            ...(typeof input.autoImport === 'boolean' ? { autoImport: input.autoImport } : {}),
+            encryptedCredentials,
+            lastSyncError: null,
+            deletedAt: null,
+          },
+          include: {
+            defaultAccount: {
+              select: { id: true, name: true, currency: true, institutionName: true },
+            },
+            _count: { select: { parsedItems: true } },
+          },
+        })
+      : await this.prisma.emailAccount.create({
+          data: {
+            userId,
+            email: gmailAddress,
+            label: input.label || (isLoginEmail ? 'Email Login Utama' : `Gmail (${gmailAddress})`),
+            provider: 'GMAIL_OAUTH',
+            status: 'ACTIVE',
+            autoImport: input.autoImport ?? false,
+            encryptedCredentials,
+          },
+          include: {
+            defaultAccount: {
+              select: { id: true, name: true, currency: true, institutionName: true },
+            },
+            _count: { select: { parsedItems: true } },
+          },
+        });
+
+    let syncResult = null;
+    if (input.syncImmediately) {
+      syncResult = await this.syncAccount(userId, saved.id, {
+        daysBack: input.daysBack,
+        maxMessages: 35,
+      });
+    }
+
+    return {
+      account: {
+        ...this.serializeEmailAccount(saved),
+        isLoginEmail,
+      },
+      syncResult,
+    };
+  }
+
+  /**
+   * Dipanggil otomatis saat pengguna login / membuka aplikasi:
+   * Memindai email login pengguna (dan akun aktif lain yang terhubung) secara otomatis di latar belakang.
+   */
+  async autoSyncUserEmails(userId: string, force = false) {
+    const [user, accounts] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+      this.prisma.emailAccount.findMany({
+        where: { userId, deletedAt: null, status: { not: 'PAUSED' } },
+      }),
+    ]);
+
+    const loginEmail = user?.email?.toLowerCase() ?? null;
+    const primary = loginEmail
+      ? accounts.find((a) => a.email.toLowerCase() === loginEmail) ?? null
+      : null;
+
+    let primaryNeedsReauth = false;
+    let syncedAccounts = 0;
+    let totalNewDetected = 0;
+    let totalAutoImported = 0;
+    const detectedBanks = new Set<string>();
+
+    // Urutkan agar akun email login dipindai terlebih dahulu
+    const ordered = accounts.slice().sort((a, b) => {
+      const aPrimary = loginEmail && a.email.toLowerCase() === loginEmail ? 1 : 0;
+      const bPrimary = loginEmail && b.email.toLowerCase() === loginEmail ? 1 : 0;
+      return bPrimary - aPrimary;
+    });
+
+    const FIVE_MINUTES_MS = 5 * 60 * 1000;
+    for (const acc of ordered) {
+      if (!force && acc.lastSyncedAt && Date.now() - acc.lastSyncedAt.getTime() < FIVE_MINUTES_MS) {
+        continue;
+      }
+
+      // Cek apakah Gmail OAuth butuh re-auth (token expired tanpa refreshToken)
+      if (acc.provider === 'GMAIL_OAUTH') {
+        try {
+          const creds = this.decryptCredentials(acc.encryptedCredentials);
+          if (
+            creds.kind === 'gmail_oauth' &&
+            !creds.refreshToken &&
+            Date.now() > creds.expiresAt - 60_000
+          ) {
+            if (primary && acc.id === primary.id) {
+              primaryNeedsReauth = true;
+            }
+            continue;
+          }
+        } catch {
+          if (primary && acc.id === primary.id) primaryNeedsReauth = true;
+          continue;
+        }
+      }
+
+      try {
+        const res = await this.syncAccount(userId, acc.id, { daysBack: 14, maxMessages: 30 });
+        syncedAccounts += 1;
+        totalNewDetected += res.detectedCount;
+        totalAutoImported += res.autoImportedCount;
+      } catch {
+        // Jangan gagalkan login/app load jika 1 akun email gagal konek
+      }
+    }
+
+    const pendingItems = await this.prisma.emailParsedTransaction.findMany({
+      where: { userId, status: 'PENDING' },
+      select: { detectedBank: true },
+      take: 20,
+    });
+    pendingItems.forEach((p) => detectedBanks.add(p.detectedBank));
+
+    return {
+      loginEmail,
+      hasPrimaryConnected: Boolean(primary),
+      primaryNeedsReauth,
+      syncedAccounts,
+      totalNewDetected,
+      totalAutoImported,
+      pendingCount: pendingItems.length,
+      detectedBanks: Array.from(detectedBanks),
+    };
   }
 
   async connectImapAccount(userId: string, input: ConnectImapEmailAccountInput) {

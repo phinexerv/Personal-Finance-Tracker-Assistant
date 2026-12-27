@@ -8,11 +8,15 @@ import {
   Building2,
   Check,
   CheckCheck,
+  CheckCircle2,
   FileText,
   Inbox,
+  KeyRound,
   Mail,
+  MailCheck,
   MailPlus,
   RefreshCw,
+  ShieldCheck,
   Trash2,
   Upload,
   XCircle,
@@ -23,6 +27,7 @@ import {
 } from '@fintrack/shared';
 import type { EmailAccountDto, EmailParsedTransactionDto } from '@fintrack/api-client';
 import { apiClient } from '@/lib/api';
+import { requestLoginGmailReadToken } from '@/lib/gmail-gis';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
 import { ConnectEmailModal } from '@/components/email-sync/connect-email-modal';
@@ -75,25 +80,29 @@ export default function EmailSyncPage() {
   const [wallets, setWallets] = useState<WalletOption[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [gmailOAuthEnabled, setGmailOAuthEnabled] = useState(false);
+  const [gmailGisEnabled, setGmailGisEnabled] = useState(false);
+  const [loginEmail, setLoginEmail] = useState<string | null>(null);
+  const [primaryNeedsReauth, setPrimaryNeedsReauth] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const [activatingLoginEmail, setActivatingLoginEmail] = useState(false);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [modalPrefillEmail, setModalPrefillEmail] = useState<string | null>(null);
+  const [modalPrefillLabel, setModalPrefillLabel] = useState<string | null>(null);
+
   const [syncingAccountId, setSyncingAccountId] = useState<string | null>(null);
   const [syncDaysBack, setSyncDaysBack] = useState(14);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [confirmingAll, setConfirmingAll] = useState(false);
 
-  // Per-item wallet & category override before confirmation
   const [selectedWalletMap, setSelectedWalletMap] = useState<Record<string, string>>({});
   const [selectedCategoryMap, setSelectedCategoryMap] = useState<Record<string, string>>({});
 
-  // Filters
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'IMPORTED' | 'IGNORED' | 'DUPLICATE'>('PENDING');
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INCOME' | 'EXPENSE'>('ALL');
   const [bankFilter, setBankFilter] = useState('ALL');
   const [emailAccountFilter, setEmailAccountFilter] = useState('ALL');
 
-  // Manual email paste / .eml test panel
   const [manualOpen, setManualOpen] = useState(false);
   const [manualFrom, setManualFrom] = useState('');
   const [manualSubject, setManualSubject] = useState('');
@@ -106,7 +115,13 @@ export default function EmailSyncPage() {
       const [cap, accList, itemList, walletRes, catList] = await Promise.all([
         apiClient.getEmailSyncCapabilities().catch(() => ({
           gmailOAuthEnabled: false,
+          gmailGisEnabled: false,
           imapEnabled: true,
+          loginEmail: null,
+          authProvider: 'LOCAL',
+          primaryAccountId: null,
+          primaryConnected: false,
+          primaryNeedsReauth: false,
           presets: [],
         })),
         apiClient.getEmailAccounts().catch(() => []),
@@ -115,6 +130,9 @@ export default function EmailSyncPage() {
         apiClient.getCategories().catch(() => []),
       ]);
       setGmailOAuthEnabled(cap.gmailOAuthEnabled);
+      setGmailGisEnabled(cap.gmailGisEnabled || Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID));
+      setLoginEmail(cap.loginEmail || profile?.email || null);
+      setPrimaryNeedsReauth(cap.primaryNeedsReauth);
       setAccounts(accList);
       setItems(itemList);
       setWallets((walletRes.accounts as unknown as WalletOption[]) ?? []);
@@ -122,26 +140,40 @@ export default function EmailSyncPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [profile?.email]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
-  // Read OAuth redirect query feedback (?connected=... or ?error=...)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const sp = new URLSearchParams(window.location.search);
     const connected = sp.get('connected');
     const err = sp.get('error');
     if (connected) {
-      toast(`Akun email ${connected} berhasil terhubung!`, 'success');
+      toast(`Akun email ${connected} berhasil diaktifkan untuk pembacaan otomatis!`, 'success');
       window.history.replaceState({}, '', '/email-sync');
     } else if (err) {
       toast(err, 'error');
       window.history.replaceState({}, '', '/email-sync');
     }
   }, [toast]);
+
+  const effectiveLoginEmail = loginEmail || profile?.email || '';
+  const primaryAccount = useMemo(
+    () =>
+      accounts.find(
+        (a) =>
+          a.isLoginEmail ||
+          (effectiveLoginEmail && a.email.toLowerCase() === effectiveLoginEmail.toLowerCase()),
+      ) ?? null,
+    [accounts, effectiveLoginEmail],
+  );
+  const secondaryAccounts = useMemo(
+    () => accounts.filter((a) => a.id !== primaryAccount?.id),
+    [accounts, primaryAccount],
+  );
 
   const detectedBanks = useMemo(() => {
     const set = new Set<string>();
@@ -178,10 +210,63 @@ export default function EmailSyncPage() {
     return { pendingCount, importedCount, totalIncome, totalExpense };
   }, [items]);
 
+  // Aktivasi 1-klik langsung pada email akun yang sedang login (Google Identity Services atau OAuth)
+  async function handleActivateLoginEmail() {
+    if (gmailOAuthEnabled) {
+      setActivatingLoginEmail(true);
+      try {
+        const { url } = await apiClient.getGmailOAuthUrl('Email Login Utama');
+        window.location.href = url;
+        return;
+      } catch (err) {
+        toast(err instanceof Error ? err.message : 'Gagal membuka otorisasi Gmail', 'error');
+        setActivatingLoginEmail(false);
+        return;
+      }
+    }
+
+    if (gmailGisEnabled) {
+      setActivatingLoginEmail(true);
+      try {
+        const tokenRes = await requestLoginGmailReadToken(effectiveLoginEmail, { silent: false });
+        const result = await apiClient.connectGmailAccessToken({
+          accessToken: tokenRes.accessToken,
+          expiresInSeconds: tokenRes.expiresInSeconds,
+          label: 'Email Login Utama',
+          syncImmediately: true,
+          daysBack: syncDaysBack,
+        });
+        const detected = result.syncResult?.detectedCount ?? 0;
+        const scanned = result.syncResult?.scannedMessages ?? 0;
+        toast(
+          `Email login ${result.account.email} aktif! Dipindai ${scanned} email, ${detected} transaksi baru terdeteksi.`,
+          'success',
+        );
+        if ((result.syncResult?.autoImportedCount ?? 0) > 0) triggerRefresh();
+        await loadAll();
+      } catch (err) {
+        toast(
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengaktifkan baca email Google. Anda bisa memakai App Password sebagai alternatif.',
+          'error',
+        );
+      } finally {
+        setActivatingLoginEmail(false);
+      }
+      return;
+    }
+
+    // Fallback: buka modal App Password langsung terisi email login
+    setModalPrefillEmail(effectiveLoginEmail);
+    setModalPrefillLabel('Email Login Utama');
+    setConnectModalOpen(true);
+  }
+
   async function handleConnectImap(input: ConnectImapEmailAccountInput) {
     try {
       const acc = await apiClient.connectImapEmailAccount(input);
-      toast(`Akun email ${acc.email} berhasil terhubung!`, 'success');
+      toast(`Akun email ${acc.email} aktif & akan terbaca otomatis saat login!`, 'success');
       await loadAll();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal menghubungkan email', 'error');
@@ -198,10 +283,28 @@ export default function EmailSyncPage() {
     }
   }
 
-  async function handleSyncAccount(accountId: string) {
-    setSyncingAccountId(accountId);
+  async function handleSyncAccount(acc: EmailAccountDto) {
+    setSyncingAccountId(acc.id);
     try {
-      const res = await apiClient.syncEmailAccount(accountId, {
+      // Jika ini akun Gmail login & token GIS habis, otomatis segarkan token terlebih dahulu
+      if (acc.id === primaryAccount?.id && primaryNeedsReauth && acc.provider === 'GMAIL_OAUTH') {
+        const tokenRes = await requestLoginGmailReadToken(acc.email, { silent: false });
+        const result = await apiClient.connectGmailAccessToken({
+          accessToken: tokenRes.accessToken,
+          expiresInSeconds: tokenRes.expiresInSeconds,
+          syncImmediately: true,
+          daysBack: syncDaysBack,
+        });
+        toast(
+          `Selesai pindai ${result.syncResult?.scannedMessages ?? 0} email dari ${acc.email}: ${result.syncResult?.detectedCount ?? 0} transaksi baru terdeteksi.`,
+          'success',
+        );
+        if ((result.syncResult?.autoImportedCount ?? 0) > 0) triggerRefresh();
+        await loadAll();
+        return;
+      }
+
+      const res = await apiClient.syncEmailAccount(acc.id, {
         daysBack: syncDaysBack,
         maxMessages: 35,
       });
@@ -224,8 +327,8 @@ export default function EmailSyncPage() {
       await apiClient.updateEmailAccount(acc.id, { autoImport: !acc.autoImport });
       toast(
         !acc.autoImport
-          ? `Auto-catat aktif untuk ${acc.email}`
-          : `Auto-catat dimatikan (masuk antrean review) untuk ${acc.email}`,
+          ? `Auto-catat aktif untuk ${acc.email} (otomatis masuk dompet saat login)`
+          : `Auto-catat dimatikan (masuk antrean review dulu) untuk ${acc.email}`,
         'info',
       );
       await loadAll();
@@ -237,10 +340,10 @@ export default function EmailSyncPage() {
   async function handleDeleteAccount(acc: EmailAccountDto) {
     try {
       await apiClient.deleteEmailAccount(acc.id);
-      toast(`Akun email ${acc.email} diputuskan.`, 'info');
+      toast(`Koneksi baca email untuk ${acc.email} diputuskan.`, 'info');
       await loadAll();
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal menghapus akun email', 'error');
+      toast(err instanceof Error ? err.message : 'Gagal memutuskan akun email', 'error');
     }
   }
 
@@ -377,25 +480,185 @@ export default function EmailSyncPage() {
         <div>
           <h1 className="ios-title text-2xl sm:text-3xl">Email Bank</h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Baca otomatis pemasukan &amp; pengeluaran dari email notifikasi bank dan e-wallet,
-            termasuk akun email m-Banking yang berbeda dari akun login Anda.
+            Membaca otomatis notifikasi pemasukan &amp; pengeluaran bank langsung dari akun email
+            yang Anda gunakan untuk login ke Finance Fleur.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setManualOpen((v) => !v)}
-          >
+          <Button type="button" variant="secondary" onClick={() => setManualOpen((v) => !v)}>
             <FileText className="h-4 w-4" />
             {manualOpen ? 'Tutup Uji Email' : 'Tempel / Uji Email'}
           </Button>
-          <Button type="button" variant="indigo" onClick={() => setConnectModalOpen(true)}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setModalPrefillEmail(null);
+              setModalPrefillLabel('Email Bank Tambahan');
+              setConnectModalOpen(true);
+            }}
+          >
             <MailPlus className="h-4 w-4" />
-            Tambah Akun Email
+            Email Tambahan
           </Button>
         </div>
       </div>
+
+      {/* HERO CARD: Primary Login Email Auto-Reader */}
+      <Card className="ios-indigo-glass text-white space-y-4">
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md">
+              {primaryAccount ? (
+                <MailCheck className="h-6 w-6 text-emerald-300" />
+              ) : (
+                <Mail className="h-6 w-6 text-white" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight">
+                  Email Akun Login Anda
+                </h2>
+                {primaryAccount ? (
+                  primaryNeedsReauth ? (
+                    <span className="rounded-full bg-amber-400/25 border border-amber-300/40 px-2.5 py-0.5 text-[11px] font-bold text-amber-100">
+                      Perlu Segarkan Izin
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/25 border border-emerald-300/40 px-2.5 py-0.5 text-[11px] font-bold text-emerald-100">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Otomatis Dibaca Saat Login
+                    </span>
+                  )
+                ) : (
+                  <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white/90">
+                    Belum Diaktifkan
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-sm font-semibold text-white/95 truncate">
+                {effectiveLoginEmail || 'Memuat akun login...'}
+              </p>
+              <p className="mt-0.5 text-xs text-white/80 leading-relaxed max-w-xl">
+                {primaryAccount
+                  ? 'Setiap kali Anda login ke Finance Fleur, sistem otomatis memindai email notifikasi bank (BCA, Mandiri, BRI, BNI, Jago, SeaBank, GoPay, OVO, DANA, dll) pada akun ini.'
+                  : 'Aktifkan sekali saja untuk akun login ini — tanpa perlu daftar email lain. Setiap Anda login, transaksi pemasukan & pengeluaran dari email bank langsung terbaca otomatis.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {primaryAccount ? (
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="bg-white text-[#0B0D14] hover:bg-white/90 border-0"
+                  disabled={syncingAccountId === primaryAccount.id}
+                  onClick={() => void handleSyncAccount(primaryAccount)}
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${syncingAccountId === primaryAccount.id ? 'animate-spin' : ''}`}
+                  />
+                  {syncingAccountId === primaryAccount.id
+                    ? 'Memindai...'
+                    : primaryNeedsReauth
+                      ? 'Segarkan & Pindai'
+                      : 'Pindai Sekarang'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => void handleDeleteAccount(primaryAccount)}
+                  title="Nonaktifkan pembacaan email login"
+                  className="rounded-full bg-white/15 hover:bg-expense/80 p-2 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  className="bg-white text-[#0B0D14] hover:bg-white/90 border-0"
+                  disabled={activatingLoginEmail || !effectiveLoginEmail}
+                  onClick={() => void handleActivateLoginEmail()}
+                >
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  {activatingLoginEmail
+                    ? 'Mengaktifkan...'
+                    : 'Aktifkan Baca Email Login'}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalPrefillEmail(effectiveLoginEmail);
+                    setModalPrefillLabel('Email Login Utama');
+                    setConnectModalOpen(true);
+                  }}
+                  className="rounded-full bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Pakai App Password
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Status Bar inside Primary Login Card */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3 text-xs text-white/85">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5">
+              <span>Rentang pindai:</span>
+              <select
+                value={syncDaysBack}
+                onChange={(e) => setSyncDaysBack(Number(e.target.value))}
+                className="rounded-xl bg-white/15 border border-white/25 px-2 py-1 text-xs font-semibold text-white [&>option]:text-slate-900"
+              >
+                <option value={7}>7 hari</option>
+                <option value={14}>14 hari</option>
+                <option value={30}>30 hari</option>
+                <option value={60}>60 hari</option>
+              </select>
+            </span>
+            {primaryAccount && (
+              <span>
+                Terakhir pindai:{' '}
+                <strong>
+                  {primaryAccount.lastSyncedAt
+                    ? new Intl.DateTimeFormat('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }).format(new Date(primaryAccount.lastSyncedAt))
+                    : 'Baru aktif'}
+                </strong>
+              </span>
+            )}
+          </div>
+
+          {primaryAccount && (
+            <label className="inline-flex items-center gap-2 cursor-pointer font-semibold">
+              <input
+                type="checkbox"
+                checked={primaryAccount.autoImport}
+                onChange={() => void handleToggleAutoImport(primaryAccount)}
+                className="h-4 w-4 accent-emerald-400"
+              />
+              <span>Auto-Catat ke Dompet Saat Login</span>
+            </label>
+          )}
+        </div>
+
+        {primaryAccount?.lastSyncError && (
+          <div className="relative z-10 flex items-start gap-2 rounded-2xl bg-black/30 border border-rose-300/40 px-3.5 py-2 text-xs text-rose-100">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{primaryAccount.lastSyncError}</span>
+          </div>
+        )}
+      </Card>
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -421,93 +684,24 @@ export default function EmailSyncPage() {
         </Card>
       </div>
 
-      {/* Section 1: Connected Multi-Email Accounts */}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="ios-title text-base sm:text-lg">
-              Akun Email m-Banking Terhubung ({accounts.length})
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Email login Anda saat ini:{' '}
-              <strong className="text-[var(--text-primary)]">{profile?.email || '-'}</strong>. Anda
-              dapat menambahkan akun email lain khusus notifikasi m-Banking.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-[var(--text-secondary)]">Rentang pindai:</span>
-            <select
-              value={syncDaysBack}
-              onChange={(e) => setSyncDaysBack(Number(e.target.value))}
-              className="rounded-xl border border-border bg-surface px-2.5 py-1.5 text-xs font-semibold"
-            >
-              <option value={7}>7 hari terakhir</option>
-              <option value={14}>14 hari terakhir</option>
-              <option value={30}>30 hari terakhir</option>
-              <option value={60}>60 hari terakhir</option>
-            </select>
-          </div>
-        </div>
-
-        {accounts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--hairline)] bg-surface-muted/35 p-6 text-center space-y-2.5">
-            <Mail className="h-7 w-7 mx-auto text-primary opacity-80" />
-            <p className="text-sm font-semibold">Belum ada akun email m-Banking terhubung</p>
-            <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
-              Hubungkan email Gmail, Outlook, Yahoo, iCloud, atau IMAP khusus m-Banking Anda (boleh
-              berbeda dari email login), atau coba fitur <strong>Tempel / Uji Email</strong>.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2 pt-1">
-              <Button type="button" size="sm" variant="indigo" onClick={() => setConnectModalOpen(true)}>
-                <MailPlus className="h-3.5 w-3.5" />
-                Hubungkan Akun Email
-              </Button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => setManualOpen(true)}>
-                <FileText className="h-3.5 w-3.5" />
-                Coba Contoh Email Bank
-              </Button>
-            </div>
-          </div>
-        ) : (
+      {/* Optional Secondary Connected Email Accounts (only shown if user added extra emails) */}
+      {secondaryAccounts.length > 0 && (
+        <Card className="space-y-3">
+          <h2 className="ios-title text-base">
+            Akun Email Tambahan ({secondaryAccounts.length})
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {accounts.map((acc) => {
-              const isDifferentFromLogin =
-                profile?.email && acc.email.toLowerCase() !== profile.email.toLowerCase();
+            {secondaryAccounts.map((acc) => {
               const isSyncing = syncingAccountId === acc.id;
-
               return (
                 <div
                   key={acc.id}
-                  className="rounded-2xl border border-[var(--hairline)] bg-surface-muted/45 p-4 space-y-3"
+                  className="rounded-2xl border border-[var(--hairline)] bg-surface-muted/45 p-3.5 space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="font-bold text-sm truncate">{acc.label}</h3>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            acc.status === 'ACTIVE'
-                              ? 'bg-income/15 text-income'
-                              : acc.status === 'ERROR'
-                                ? 'bg-expense/15 text-expense'
-                                : 'bg-surface-muted text-[var(--text-secondary)]'
-                          }`}
-                        >
-                          {acc.status === 'ACTIVE'
-                            ? 'Aktif'
-                            : acc.status === 'ERROR'
-                              ? 'Perlu Cek'
-                              : 'Dijeda'}
-                        </span>
-                        {isDifferentFromLogin && (
-                          <span className="rounded-full bg-primary/10 text-primary px-2 py-0.5 text-[10px] font-semibold">
-                            Email Terpisah
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-                        {acc.email}
-                      </p>
+                      <p className="font-bold text-sm truncate">{acc.label}</p>
+                      <p className="text-xs text-[var(--text-secondary)] truncate">{acc.email}</p>
                     </div>
                     <button
                       type="button"
@@ -518,27 +712,8 @@ export default function EmailSyncPage() {
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
-
-                  {acc.lastSyncError && (
-                    <div className="flex items-start gap-1.5 rounded-xl bg-expense/10 border border-expense/25 px-2.5 py-2 text-[11px] text-expense">
-                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      <span>{acc.lastSyncError}</span>
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
-                    <span>
-                      Terakhir pindai:{' '}
-                      {acc.lastSyncedAt
-                        ? new Intl.DateTimeFormat('id-ID', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }).format(new Date(acc.lastSyncedAt))
-                        : 'Belum pernah'}
-                    </span>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-[var(--text-primary)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold">
                       <input
                         type="checkbox"
                         checked={acc.autoImport}
@@ -547,39 +722,32 @@ export default function EmailSyncPage() {
                       />
                       Auto-Catat
                     </label>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <span className="text-[11px] text-[var(--text-secondary)]">
-                      {acc.totalParsedCount} transaksi terdeteksi
-                    </span>
                     <Button
                       type="button"
                       size="sm"
-                      variant="indigo"
+                      variant="secondary"
                       disabled={isSyncing}
-                      onClick={() => void handleSyncAccount(acc.id)}
+                      onClick={() => void handleSyncAccount(acc)}
                     >
                       <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                      {isSyncing ? 'Memindai...' : 'Pindai Sekarang'}
+                      {isSyncing ? 'Memindai...' : 'Pindai'}
                     </Button>
                   </div>
                 </div>
               );
             })}
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
 
-      {/* Section 2: Manual Email Tester / .eml Importer */}
+      {/* Manual Email Tester / .eml Importer */}
       {manualOpen && (
         <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="ios-title text-base">Tempel Teks Email Bank atau Unggah File .eml</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Uji deteksi bank otomatis &amp; masukkan ke antrean transaksi tanpa harus menunggu
-                email baru.
+                Uji deteksi bank otomatis &amp; masukkan ke antrean transaksi kapan saja.
               </p>
             </div>
             <label className="ios-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold cursor-pointer hover:border-[var(--border-strong)]">
@@ -646,7 +814,7 @@ export default function EmailSyncPage() {
         </Card>
       )}
 
-      {/* Section 3: Detected Transactions Review Queue */}
+      {/* Detected Transactions Review Queue */}
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -731,7 +899,7 @@ export default function EmailSyncPage() {
         ) : filteredItems.length === 0 ? (
           <EmptyState
             title="Belum ada transaksi di filter ini"
-            description="Hubungkan akun email m-Banking lalu klik Pindai Sekarang, atau gunakan tombol Tempel / Uji Email di atas untuk mencoba langsung."
+            description="Aktifkan baca email akun login Anda di atas lalu klik Pindai Sekarang, atau gunakan tombol Tempel / Uji Email untuk mencoba."
           />
         ) : (
           <div className="space-y-3">
@@ -894,7 +1062,9 @@ export default function EmailSyncPage() {
 
       <ConnectEmailModal
         open={connectModalOpen}
-        loginEmail={profile?.email}
+        loginEmail={effectiveLoginEmail}
+        prefillEmail={modalPrefillEmail}
+        prefillLabel={modalPrefillLabel}
         gmailOAuthEnabled={gmailOAuthEnabled}
         wallets={wallets}
         onClose={() => setConnectModalOpen(false)}

@@ -48,6 +48,7 @@ export default function LoginPage() {
     void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
     try {
       window.sessionStorage.setItem('fintrack_post_login_intro', '1');
+      window.sessionStorage.setItem('fintrack_auto_email_sync', '1');
     } catch {
       // ignore storage errors
     }

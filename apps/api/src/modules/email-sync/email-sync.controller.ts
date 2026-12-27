@@ -14,12 +14,14 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   confirmEmailTransactionSchema,
+  connectGmailTokenSchema,
   connectImapEmailAccountSchema,
   emailItemsQuerySchema,
   parseManualEmailSchema,
   syncEmailAccountSchema,
   updateEmailAccountSchema,
   type ConfirmEmailTransactionInput,
+  type ConnectGmailTokenInput,
   type ConnectImapEmailAccountInput,
   type EmailItemsQueryInput,
   type ParseManualEmailInput,
@@ -38,9 +40,27 @@ export class EmailSyncController {
   constructor(private readonly emailSyncService: EmailSyncService) {}
 
   @Get('capabilities')
-  @ApiOperation({ summary: 'Cek metode koneksi email yang tersedia (Gmail OAuth & preset IMAP)' })
-  getCapabilities() {
-    return this.emailSyncService.getCapabilities();
+  @ApiOperation({ summary: 'Cek status email login & metode koneksi email yang tersedia' })
+  getCapabilities(@CurrentUser('id') userId: string) {
+    return this.emailSyncService.getCapabilities(userId);
+  }
+
+  @Post('connect-gmail-token')
+  @ApiOperation({ summary: 'Aktifkan pembacaan email login langsung menggunakan token Gmail' })
+  connectGmailToken(
+    @CurrentUser('id') userId: string,
+    @Body(new ZodValidationPipe(connectGmailTokenSchema)) body: ConnectGmailTokenInput,
+  ) {
+    return this.emailSyncService.connectGmailAccessToken(userId, body);
+  }
+
+  @Post('auto-sync')
+  @ApiOperation({ summary: 'Sinkronisasi otomatis email login pengguna saat masuk ke aplikasi' })
+  autoSync(
+    @CurrentUser('id') userId: string,
+    @Body() body?: { force?: boolean },
+  ) {
+    return this.emailSyncService.autoSyncUserEmails(userId, Boolean(body?.force));
   }
 
   @Get('accounts')

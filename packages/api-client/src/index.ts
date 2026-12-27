@@ -13,6 +13,7 @@ import type {
   CreateTravelSettlementInput,
   CreateTravelTripInput,
   ConfirmEmailTransactionInput,
+  ConnectGmailTokenInput,
   ConnectImapEmailAccountInput,
   ImapProviderPreset,
   ImportUserDataInput,
@@ -57,6 +58,7 @@ export interface EmailAccountDto {
   lastSyncError: string | null;
   totalParsedCount: number;
   itemsCount: number;
+  isLoginEmail?: boolean;
   createdAt: string;
 }
 
@@ -864,9 +866,41 @@ export class FinTrackApiClient {
   getEmailSyncCapabilities() {
     return this.request<{
       gmailOAuthEnabled: boolean;
+      gmailGisEnabled: boolean;
       imapEnabled: boolean;
+      loginEmail: string | null;
+      authProvider: string;
+      primaryAccountId: string | null;
+      primaryConnected: boolean;
+      primaryNeedsReauth: boolean;
       presets: ImapProviderPreset[];
     }>('/email-sync/capabilities').then((r) => r.data);
+  }
+
+  connectGmailAccessToken(input: ConnectGmailTokenInput) {
+    return this.request<{
+      account: EmailAccountDto;
+      syncResult: EmailSyncResultDto | null;
+    }>('/email-sync/connect-gmail-token', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  autoSyncLoginEmail(force = false) {
+    return this.request<{
+      loginEmail: string | null;
+      hasPrimaryConnected: boolean;
+      primaryNeedsReauth: boolean;
+      syncedAccounts: number;
+      totalNewDetected: number;
+      totalAutoImported: number;
+      pendingCount: number;
+      detectedBanks: string[];
+    }>('/email-sync/auto-sync', {
+      method: 'POST',
+      body: JSON.stringify({ force }),
+    }).then((r) => r.data);
   }
 
   getEmailAccounts() {
