@@ -28,8 +28,8 @@ export function configureApp(app: INestApplication): void {
 
   const expressApp = app as NestExpressApplication;
   if (typeof expressApp.useBodyParser === 'function') {
-    expressApp.useBodyParser('json', { limit: '2mb' });
-    expressApp.useBodyParser('urlencoded', { extended: true, limit: '2mb' });
+    expressApp.useBodyParser('json', { limit: '10mb' });
+    expressApp.useBodyParser('urlencoded', { extended: true, limit: '10mb' });
   }
 
   app.use(

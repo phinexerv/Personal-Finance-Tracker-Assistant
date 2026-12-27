@@ -15,6 +15,7 @@ import type {
   ConfirmEmailTransactionInput,
   ConnectImapEmailAccountInput,
   ImapProviderPreset,
+  ImportUserDataInput,
   LoginInput,
   PaginationMeta,
   ParseManualEmailInput,
@@ -745,6 +746,28 @@ export class FinTrackApiClient {
     return this.request<{ deleted: boolean; message: string }>('/settings/account', {
       method: 'DELETE',
       body: JSON.stringify({ confirmationText, password }),
+    }).then((r) => r.data);
+  }
+
+  importAccountBackup(input: ImportUserDataInput) {
+    return this.request<{
+      imported: boolean;
+      restored: {
+        mode: 'REPLACE' | 'MERGE';
+        accounts: number;
+        categories: number;
+        tags: number;
+        transfers: number;
+        recurringRules: number;
+        bills: number;
+        transactions: number;
+        budgets: number;
+        goals: number;
+        travelTrips: number;
+      };
+    }>('/settings/import-data', {
+      method: 'POST',
+      body: JSON.stringify(input),
     }).then((r) => r.data);
   }
 

@@ -26,6 +26,7 @@ import {
 import { useAppContext } from '@/components/providers';
 import { BrandLogo } from '@/components/ui/brand-logo';
 import { Button, Card } from '@/components/ui/primitives';
+import { AccountMigrationCard } from '@/components/settings/account-migration-card';
 
 function resizeImageToDataUrl(file: File, size = 256): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -243,22 +244,6 @@ export default function SettingsPage() {
     clearClientCache();
     toast('Berhasil logout dari semua perangkat', 'info');
     router.replace('/login');
-  }
-
-  async function handleExportUuPdp() {
-    const tokens = window.localStorage.getItem('fintrack_tokens_v1');
-    const accessToken = tokens ? (JSON.parse(tokens) as { accessToken?: string }).accessToken : '';
-    const base = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
-    const res = await fetch(`${base}/settings/export-data`, {
-      method: 'POST',
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-    });
-    const blob = await res.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'finance-fleur-data-pribadi.json';
-    a.click();
-    toast('Seluruh data akun berhasil diekspor (UU PDP)', 'success');
   }
 
   async function handleDeleteAccount(e: React.FormEvent) {
@@ -597,8 +582,11 @@ export default function SettingsPage() {
         )}
       </Card>
 
+      {/* Account Migration & Full Backup (Export / Import JSON) */}
+      <AccountMigrationCard />
+
       <Card className="space-y-3">
-        <h2 className="ios-title text-base">Keamanan &amp; Hak Data (UU PDP)</h2>
+        <h2 className="ios-title text-base">Keamanan &amp; Sesi Perangkat</h2>
         <div className="flex flex-wrap gap-3">
           <Button variant="secondary" onClick={() => void handleLogout()}>
             <LogOut className="h-4 w-4" />
@@ -606,9 +594,6 @@ export default function SettingsPage() {
           </Button>
           <Button variant="secondary" onClick={() => void handleLogoutAll()}>
             Logout Semua Perangkat
-          </Button>
-          <Button variant="secondary" onClick={handleExportUuPdp}>
-            Ekspor Semua Data (JSON)
           </Button>
         </div>
       </Card>

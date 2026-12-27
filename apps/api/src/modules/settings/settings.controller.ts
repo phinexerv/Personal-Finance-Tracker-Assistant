@@ -2,7 +2,12 @@ import { Body, Controller, Delete, Get, Patch, Post, Res } from '@nestjs/common'
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { updateSettingsSchema, type UpdateSettingsInput } from '@fintrack/shared';
+import {
+  importUserDataSchema,
+  updateSettingsSchema,
+  type ImportUserDataInput,
+  type UpdateSettingsInput,
+} from '@fintrack/shared';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { SettingsService } from './settings.service';
@@ -34,13 +39,22 @@ export class SettingsController {
   }
 
   @Post('export-data')
-  @ApiOperation({ summary: 'Ekspor seluruh data akun (Hak Portabilitas Data UU PDP)' })
+  @ApiOperation({ summary: 'Ekspor seluruh data akun (JSON Backup untuk pindah akun / UU PDP)' })
   async exportData(@CurrentUser('id') userId: string, @Res() res: Response) {
     const payload = await this.settingsService.exportUserData(userId);
-    const filename = `fintrack-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+    const filename = `fintrack-backup-${new Date().toISOString().slice(0, 10)}.json`;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(JSON.stringify(payload, null, 2));
+  }
+
+  @Post('import-data')
+  @ApiOperation({ summary: 'Impor & pulihkan seluruh data keuangan dari file backup JSON' })
+  importData(
+    @CurrentUser('id') userId: string,
+    @Body(new ZodValidationPipe(importUserDataSchema)) body: ImportUserDataInput,
+  ) {
+    return this.settingsService.importUserData(userId, body);
   }
 
   @Delete('account')
