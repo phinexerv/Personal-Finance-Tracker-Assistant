@@ -101,6 +101,39 @@ enum ImportJobStatus {
   FAILED
 }
 
+enum TravelTripStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+}
+
+enum TravelExpenseCategory {
+  FLIGHT
+  ACCOMMODATION
+  FOOD
+  TRANSPORT
+  ACTIVITIES
+  SHOPPING
+  CONNECTIVITY
+  INSURANCE_VISA
+  OTHER
+}
+
+enum TravelPaymentMethod {
+  CASH
+  CARD
+  EWALLET
+  TRANSFER
+}
+
+enum TravelSplitType {
+  NONE
+  EQUAL
+  EXACT
+  PERCENTAGE
+  SHARES
+}
+
 // ==========================================
 // 1. USERS & AUTH
 // ==========================================
@@ -147,6 +180,10 @@ model User {
   aiUsageLogs        AiUsageLog[]
   importJobs         ImportJob[]
   auditLogs          AuditLog[]
+  travelTrips        TravelTrip[]
+  travelExpenses     TravelExpense[]
+  travelItineraries  TravelItineraryItem[]
+  travelSettlements  TravelSettlement[]
 
   @@index([deletedAt])
   @@map("users")
@@ -326,8 +363,9 @@ model Transaction {
   recurringRule RecurringRule?   @relation(fields: [recurringRuleId], references: [id])
   bill          Bill?            @relation(fields: [billId], references: [id])
   importJob     ImportJob?       @relation(fields: [importJobId], references: [id])
-  attachments   Attachment[]
-  tags          TransactionTag[]
+  attachments    Attachment[]
+  tags           TransactionTag[]
+  travelExpenses TravelExpense[]
 
   @@index([userId, date])
   @@index([userId, categoryId])
@@ -654,4 +692,121 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([action, createdAt])
   @@map("audit_logs")
+}
+
+// ==========================================
+// 11. TRAVEL BUDGET TRACKER
+// ==========================================
+
+model TravelTrip {
+  id                   String           @id @default(uuid()) @db.Uuid
+  userId               String           @map("user_id") @db.Uuid
+  name                 String           @db.VarChar(120)
+  destination          String           @db.VarChar(120)
+  countries            Json             @default("[]")
+  startDate            DateTime         @map("start_date")
+  endDate              DateTime         @map("end_date")
+  homeCurrency         String           @default("IDR") @map("home_currency") @db.VarChar(3)
+  defaultLocalCurrency String           @default("IDR") @map("default_local_currency") @db.VarChar(3)
+  totalBudget          Decimal          @map("total_budget") @db.Decimal(18, 2)
+  dailyBudget          Decimal?         @map("daily_budget") @db.Decimal(18, 2)
+  cashPocketInitial    Decimal          @default(0) @map("cash_pocket_initial") @db.Decimal(18, 2)
+  cashPocketCurrency   String           @default("IDR") @map("cash_pocket_currency") @db.VarChar(3)
+  status               TravelTripStatus @default(PLANNING)
+  participants         Json             @default("[]")
+  coverEmoji           String           @default("✈️") @map("cover_emoji") @db.VarChar(12)
+  color                String           @default("#2528D0") @db.VarChar(20)
+  note                 String?          @db.Text
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  deletedAt            DateTime?        @map("deleted_at")
+
+  user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expenses    TravelExpense[]
+  itinerary   TravelItineraryItem[]
+  settlements TravelSettlement[]
+
+  @@index([userId, status, deletedAt])
+  @@index([userId, startDate])
+  @@map("travel_trips")
+}
+
+model TravelItineraryItem {
+  id                String                @id @default(uuid()) @db.Uuid
+  userId            String                @map("user_id") @db.Uuid
+  tripId            String                @map("trip_id") @db.Uuid
+  dayNumber         Int                   @map("day_number")
+  date              DateTime?
+  title             String                @db.VarChar(150)
+  category          TravelExpenseCategory @default(ACTIVITIES)
+  location          String?               @db.VarChar(150)
+  plannedAmount     Decimal               @map("planned_amount") @db.Decimal(18, 2)
+  currency          String                @default("IDR") @db.VarChar(3)
+  exchangeRate      Decimal               @default(1) @map("exchange_rate") @db.Decimal(18, 6)
+  plannedHomeAmount Decimal               @map("planned_home_amount") @db.Decimal(18, 2)
+  note              String?               @db.Text
+  isRealized        Boolean               @default(false) @map("is_realized")
+  createdAt         DateTime              @default(now()) @map("created_at")
+  updatedAt         DateTime              @updatedAt @map("updated_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip     TravelTrip      @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  expenses TravelExpense[]
+
+  @@index([tripId, dayNumber])
+  @@map("travel_itinerary_items")
+}
+
+model TravelExpense {
+  id                  String                @id @default(uuid()) @db.Uuid
+  userId              String                @map("user_id") @db.Uuid
+  tripId              String                @map("trip_id") @db.Uuid
+  itineraryItemId     String?               @map("itinerary_item_id") @db.Uuid
+  linkedTransactionId String?               @map("linked_transaction_id") @db.Uuid
+  title               String                @db.VarChar(150)
+  category            TravelExpenseCategory @default(FOOD)
+  amount              Decimal               @db.Decimal(18, 2)
+  currency            String                @default("IDR") @db.VarChar(3)
+  exchangeRate        Decimal               @default(1) @map("exchange_rate") @db.Decimal(18, 6)
+  homeAmount          Decimal               @map("home_amount") @db.Decimal(18, 2)
+  isCustomRate        Boolean               @default(false) @map("is_custom_rate")
+  date                DateTime
+  spreadDays          Int                   @default(1) @map("spread_days")
+  paymentMethod       TravelPaymentMethod   @default(CASH) @map("payment_method")
+  country             String?               @db.VarChar(60)
+  location            String?               @db.VarChar(150)
+  note                String?               @db.Text
+  receiptSummary      String?               @map("receipt_summary") @db.Text
+  paidByParticipantId String                @default("self") @map("paid_by_participant_id") @db.VarChar(64)
+  splitType           TravelSplitType       @default(NONE) @map("split_type")
+  splits              Json                  @default("[]")
+  createdAt           DateTime              @default(now()) @map("created_at")
+  updatedAt           DateTime              @updatedAt @map("updated_at")
+
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip              TravelTrip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  itineraryItem     TravelItineraryItem? @relation(fields: [itineraryItemId], references: [id], onDelete: SetNull)
+  linkedTransaction Transaction?         @relation(fields: [linkedTransactionId], references: [id], onDelete: SetNull)
+
+  @@index([tripId, date])
+  @@index([userId, tripId])
+  @@map("travel_expenses")
+}
+
+model TravelSettlement {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  tripId            String   @map("trip_id") @db.Uuid
+  fromParticipantId String   @map("from_participant_id") @db.VarChar(64)
+  toParticipantId   String   @map("to_participant_id") @db.VarChar(64)
+  amount            Decimal  @db.Decimal(18, 2)
+  date              DateTime @default(now())
+  note              String?  @db.VarChar(300)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip TravelTrip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, date])
+  @@map("travel_settlements")
 }

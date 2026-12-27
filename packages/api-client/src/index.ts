@@ -8,13 +8,29 @@ import type {
   CreateGoalInput,
   CreateTransactionInput,
   CreateTransferInput,
+  CreateTravelExpenseInput,
+  CreateTravelItineraryItemInput,
+  CreateTravelSettlementInput,
+  CreateTravelTripInput,
   LoginInput,
   PaginationMeta,
   RegisterInput,
+  TravelExpenseRecord,
+  TravelItineraryRecord,
+  TravelSettlementRecord,
+  TravelTripAnalytics,
+  TravelTripRecord,
   UpdateAccountInput,
   UpdateSettingsInput,
+  UpdateTravelExpenseInput,
+  UpdateTravelItineraryItemInput,
+  UpdateTravelTripInput,
   UpsertBudgetInput,
 } from '@fintrack/shared';
+
+export interface TravelTripWithAnalyticsDto extends TravelTripRecord {
+  analytics: TravelTripAnalytics;
+}
 
 export interface ReceiptLineItemDto {
   name: string;
@@ -662,5 +678,94 @@ export class FinTrackApiClient {
       method: 'DELETE',
       body: JSON.stringify({ confirmationText, password }),
     }).then((r) => r.data);
+  }
+
+  // ---- TRAVEL BUDGET ----
+  getTravelTrips() {
+    return this.request<TravelTripWithAnalyticsDto[]>('/travel/trips').then((r) => r.data);
+  }
+
+  getTravelTrip(tripId: string) {
+    return this.request<TravelTripWithAnalyticsDto>(`/travel/trips/${tripId}`).then((r) => r.data);
+  }
+
+  createTravelTrip(input: CreateTravelTripInput) {
+    return this.request<TravelTripWithAnalyticsDto>('/travel/trips', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  updateTravelTrip(tripId: string, input: UpdateTravelTripInput) {
+    return this.request<TravelTripWithAnalyticsDto>(`/travel/trips/${tripId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteTravelTrip(tripId: string) {
+    return this.request<{ deleted: boolean; id: string }>(`/travel/trips/${tripId}`, {
+      method: 'DELETE',
+    }).then((r) => r.data);
+  }
+
+  addTravelExpense(tripId: string, input: CreateTravelExpenseInput) {
+    return this.request<TravelExpenseRecord>(`/travel/trips/${tripId}/expenses`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  updateTravelExpense(tripId: string, expenseId: string, input: UpdateTravelExpenseInput) {
+    return this.request<TravelExpenseRecord>(`/travel/trips/${tripId}/expenses/${expenseId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteTravelExpense(tripId: string, expenseId: string) {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/travel/trips/${tripId}/expenses/${expenseId}`,
+      { method: 'DELETE' },
+    ).then((r) => r.data);
+  }
+
+  addTravelItineraryItem(tripId: string, input: CreateTravelItineraryItemInput) {
+    return this.request<TravelItineraryRecord>(`/travel/trips/${tripId}/itinerary`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  updateTravelItineraryItem(
+    tripId: string,
+    itemId: string,
+    input: UpdateTravelItineraryItemInput,
+  ) {
+    return this.request<TravelItineraryRecord>(`/travel/trips/${tripId}/itinerary/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteTravelItineraryItem(tripId: string, itemId: string) {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/travel/trips/${tripId}/itinerary/${itemId}`,
+      { method: 'DELETE' },
+    ).then((r) => r.data);
+  }
+
+  addTravelSettlement(tripId: string, input: CreateTravelSettlementInput) {
+    return this.request<TravelSettlementRecord>(`/travel/trips/${tripId}/settlements`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteTravelSettlement(tripId: string, settlementId: string) {
+    return this.request<{ deleted: boolean; id: string }>(
+      `/travel/trips/${tripId}/settlements/${settlementId}`,
+      { method: 'DELETE' },
+    ).then((r) => r.data);
   }
 }
