@@ -25,7 +25,7 @@ export default function MobileLoginScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.logo}>FinTrack Assistant</Text>
-      <Text style={styles.subtitle}>Personal Finance Tracker & AI Assistant</Text>
+      <Text style={styles.subtitle}>Personal Finance Tracker &amp; Assistant</Text>
 
       <TextInput
         autoCapitalize="none"

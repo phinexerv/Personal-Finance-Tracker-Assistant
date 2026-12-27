@@ -255,7 +255,7 @@ export function TravelExpenseModal({
       }
       setReceiptSummary(result.suggestion.note.slice(0, 480));
       if (!note) setNote(result.suggestion.note.slice(0, 400));
-      toast('Struk berhasil dipindai oleh AI! Periksa detail sebelum simpan.', 'success');
+      toast('Struk berhasil dipindai! Periksa detail sebelum simpan.', 'success');
     } catch {
       toast('Gagal memindai struk — silakan isi manual (mode offline didukung).', 'error');
     } finally {
@@ -367,12 +367,12 @@ export function TravelExpenseModal({
           </button>
         </div>
 
-        {/* AI Receipt Scan Quick Banner (Trabee Pocket + Finance Fleur OCR) */}
+        {/* Receipt Scan Quick Banner */}
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-primary/5 px-3.5 py-2.5">
           <div className="flex items-center gap-2 text-xs">
             <Camera className="h-4 w-4 text-primary shrink-0" />
             <span className="font-medium text-[var(--text-primary)]">
-              Punya struk lokal/luar negeri? Scan otomatis pakai AI!
+              Punya struk lokal/luar negeri? Scan struk otomatis!
             </span>
           </div>
           <div>

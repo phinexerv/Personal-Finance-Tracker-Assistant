@@ -65,7 +65,7 @@ export default function AssistantTab() {
         }
       });
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Gagal menghubungi AI');
+      Alert.alert('Error', err instanceof Error ? err.message : 'Gagal menghubungi Asisten');
     } finally {
       setBusy(false);
     }

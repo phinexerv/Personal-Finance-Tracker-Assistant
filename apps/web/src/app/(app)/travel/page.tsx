@@ -307,7 +307,7 @@ export default function TravelBudgetPage() {
           </div>
           <p className="text-sm text-[var(--text-secondary)]">
             Budget harian dinamis, sebar biaya multi-hari, kantong tunai vs kartu, itinerary
-            planned vs actual, AI scan struk, dan split grup.
+            planned vs actual, scan struk otomatis, dan split grup.
           </p>
         </div>
 
@@ -666,7 +666,7 @@ export default function TravelBudgetPage() {
               {groupedExpenses.length === 0 ? (
                 <EmptyState
                   title="Belum ada pengeluaran perjalanan"
-                  description="Catat pengeluaran pertama Anda — dukung multi-mata uang, scan struk AI, sebar biaya hotel lintas hari, dan patungan grup."
+                  description="Catat pengeluaran pertama Anda — dukung multi-mata uang, scan struk otomatis, sebar biaya hotel lintas hari, dan patungan grup."
                   action={
                     <Button
                       type="button"
@@ -755,7 +755,7 @@ export default function TravelBudgetPage() {
                                       {exp.receiptSummary && (
                                         <span className="inline-flex items-center gap-0.5 text-primary">
                                           <ReceiptText className="h-3 w-3" />
-                                          Struk AI
+                                          Scan Struk
                                         </span>
                                       )}
                                       {exp.note && <span>• {exp.note}</span>}

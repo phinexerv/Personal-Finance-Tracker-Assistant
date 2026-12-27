@@ -94,7 +94,7 @@ export default function SubscriptionsPage() {
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState(() => computeDefaultEndDate(todayIso, 'MONTHLY'));
   const [endDateManual, setEndDateManual] = useState(false);
-  const [category, setCategory] = useState<SubscriptionCategory>('AI & Produktivitas');
+  const [category, setCategory] = useState<SubscriptionCategory>('Produktivitas');
   const [color, setColor] = useState<string>('#2528D0');
   const [domain, setDomain] = useState<string>('');
   const [plan, setPlan] = useState<string>('');
@@ -183,7 +183,7 @@ export default function SubscriptionsPage() {
     setStartDate(todayIso);
     setEndDate(computeDefaultEndDate(todayIso, 'MONTHLY'));
     setEndDateManual(false);
-    setCategory('AI & Produktivitas');
+    setCategory('Produktivitas');
     setColor('#2528D0');
     setDomain('');
     setPlan('');

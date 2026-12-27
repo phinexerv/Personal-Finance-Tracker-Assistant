@@ -6,7 +6,7 @@ export type SubscriptionCycle = 'MONTHLY' | 'YEARLY' | 'WEEKLY' | 'CUSTOM';
 
 export type SubscriptionCategory =
   | 'Streaming & Hiburan'
-  | 'AI & Produktivitas'
+  | 'Produktivitas'
   | 'Desain & Kreatif'
   | 'Dev & Cloud'
   | 'Musik & Game'
@@ -24,7 +24,7 @@ export interface SubscriptionPreset {
 
 export const SUBSCRIPTION_CATEGORIES: readonly SubscriptionCategory[] = [
   'Streaming & Hiburan',
-  'AI & Produktivitas',
+  'Produktivitas',
   'Desain & Kreatif',
   'Dev & Cloud',
   'Musik & Game',
@@ -283,11 +283,11 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
     keywords: ['jetbrains', 'intellij', 'webstorm', 'pycharm'],
   },
 
-  // AI & Produktivitas
+  // Produktivitas
   {
     id: 'chatgpt',
     name: 'ChatGPT Plus',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#10A37F',
     domain: 'openai.com',
     suggestedPriceIdr: 330000,
@@ -296,7 +296,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'claude',
     name: 'Claude Pro',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#D97757',
     domain: 'claude.ai',
     suggestedPriceIdr: 330000,
@@ -305,7 +305,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'perplexity',
     name: 'Perplexity Pro',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#20808D',
     domain: 'perplexity.ai',
     suggestedPriceIdr: 320000,
@@ -314,7 +314,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'google-one',
     name: 'Google One',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#4285F4',
     domain: 'one.google.com',
     suggestedPriceIdr: 26900,
@@ -323,7 +323,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'icloud',
     name: 'iCloud+',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#007AFF',
     domain: 'icloud.com',
     suggestedPriceIdr: 15000,
@@ -332,7 +332,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'notion',
     name: 'Notion Plus',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#191919',
     domain: 'notion.so',
     suggestedPriceIdr: 160000,
@@ -341,7 +341,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'microsoft-365',
     name: 'Microsoft 365',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#0078D4',
     domain: 'microsoft.com',
     suggestedPriceIdr: 95999,
@@ -350,7 +350,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'zoom',
     name: 'Zoom Workplace',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#0B5CFF',
     domain: 'zoom.us',
     suggestedPriceIdr: 250000,
@@ -359,7 +359,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'grammarly',
     name: 'Grammarly',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#15C39A',
     domain: 'grammarly.com',
     suggestedPriceIdr: 190000,
@@ -368,7 +368,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'duolingo',
     name: 'Super Duolingo',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#58CC02',
     domain: 'duolingo.com',
     suggestedPriceIdr: 89000,
@@ -377,7 +377,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'linkedin-premium',
     name: 'LinkedIn Premium',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#0A66C2',
     domain: 'linkedin.com',
     suggestedPriceIdr: 290000,
@@ -386,7 +386,7 @@ export const POPULAR_SUBSCRIPTIONS: readonly SubscriptionPreset[] = [
   {
     id: 'x-premium',
     name: 'X Premium',
-    category: 'AI & Produktivitas',
+    category: 'Produktivitas',
     color: '#0F1419',
     domain: 'x.com',
     suggestedPriceIdr: 120000,
@@ -542,7 +542,10 @@ export function parseSubscriptionBill(bill: RawBillItem): ParsedSubscription | n
       color: meta.color || '#2528D0',
       domain: meta.domain,
       appId: meta.appId || 'custom',
-      category: meta.category || 'Lainnya',
+      category:
+        ((meta.category as string) === 'AI & Produktivitas'
+          ? 'Produktivitas'
+          : meta.category) || 'Lainnya',
       plan: meta.plan,
       accountId: bill.accountId ?? bill.account?.id ?? null,
       accountName: bill.account?.name ?? null,
