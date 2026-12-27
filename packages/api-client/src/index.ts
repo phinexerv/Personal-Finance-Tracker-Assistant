@@ -12,21 +12,89 @@ import type {
   CreateTravelItineraryItemInput,
   CreateTravelSettlementInput,
   CreateTravelTripInput,
+  ConfirmEmailTransactionInput,
+  ConnectImapEmailAccountInput,
+  ImapProviderPreset,
   LoginInput,
   PaginationMeta,
+  ParseManualEmailInput,
+  ParsedBankEmailResult,
   RegisterInput,
+  SyncEmailAccountInput,
   TravelExpenseRecord,
   TravelItineraryRecord,
   TravelSettlementRecord,
   TravelTripAnalytics,
   TravelTripRecord,
   UpdateAccountInput,
+  UpdateEmailAccountInput,
   UpdateSettingsInput,
   UpdateTravelExpenseInput,
   UpdateTravelItineraryItemInput,
   UpdateTravelTripInput,
   UpsertBudgetInput,
 } from '@fintrack/shared';
+
+export interface EmailAccountDto {
+  id: string;
+  email: string;
+  label: string;
+  provider: string;
+  status: 'ACTIVE' | 'PAUSED' | 'ERROR';
+  imapHost: string | null;
+  imapPort: number | null;
+  imapSecure: boolean;
+  defaultAccountId: string | null;
+  defaultAccount: {
+    id: string;
+    name: string;
+    currency: string;
+    institutionName: string | null;
+  } | null;
+  autoImport: boolean;
+  lastSyncedAt: string | null;
+  lastSyncError: string | null;
+  totalParsedCount: number;
+  itemsCount: number;
+  createdAt: string;
+}
+
+export interface EmailParsedTransactionDto {
+  id: string;
+  emailAccountId: string | null;
+  emailAccount: { id: string; email: string; label: string; provider: string } | null;
+  linkedTransactionId: string | null;
+  senderEmail: string;
+  subject: string;
+  receivedAt: string;
+  rawSnippet: string | null;
+  detectedBank: string;
+  institutionId: string | null;
+  institutionType: string;
+  bankColor: string;
+  type: 'INCOME' | 'EXPENSE';
+  amount: string;
+  currency: string;
+  transactionDate: string;
+  merchant: string;
+  referenceNumber: string | null;
+  accountMask: string | null;
+  note: string | null;
+  suggestedAccountId: string | null;
+  suggestedCategoryId: string | null;
+  confidence: number;
+  status: 'PENDING' | 'IMPORTED' | 'IGNORED' | 'DUPLICATE';
+}
+
+export interface EmailSyncResultDto {
+  emailAccountId: string;
+  email: string;
+  scannedMessages: number;
+  detectedCount: number;
+  autoImportedCount: number;
+  duplicateCount: number;
+  skippedNoiseCount: number;
+}
 
 export interface TravelTripWithAnalyticsDto extends TravelTripRecord {
   analytics: TravelTripAnalytics;
@@ -767,5 +835,98 @@ export class FinTrackApiClient {
       `/travel/trips/${tripId}/settlements/${settlementId}`,
       { method: 'DELETE' },
     ).then((r) => r.data);
+  }
+
+  // ---- EMAIL SYNC (MULTI-ACCOUNT BANK EMAIL READER) ----
+  getEmailSyncCapabilities() {
+    return this.request<{
+      gmailOAuthEnabled: boolean;
+      imapEnabled: boolean;
+      presets: ImapProviderPreset[];
+    }>('/email-sync/capabilities').then((r) => r.data);
+  }
+
+  getEmailAccounts() {
+    return this.request<EmailAccountDto[]>('/email-sync/accounts').then((r) => r.data);
+  }
+
+  connectImapEmailAccount(input: ConnectImapEmailAccountInput) {
+    return this.request<EmailAccountDto>('/email-sync/accounts/imap', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  getGmailOAuthUrl(label?: string) {
+    const qs = label ? `?label=${encodeURIComponent(label)}` : '';
+    return this.request<{ url: string }>(`/email-sync/oauth/gmail/url${qs}`).then((r) => r.data);
+  }
+
+  updateEmailAccount(id: string, input: UpdateEmailAccountInput) {
+    return this.request<EmailAccountDto>(`/email-sync/accounts/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  deleteEmailAccount(id: string) {
+    return this.request<{ deleted: boolean; id: string }>(`/email-sync/accounts/${id}`, {
+      method: 'DELETE',
+    }).then((r) => r.data);
+  }
+
+  syncEmailAccount(id: string, input: Partial<SyncEmailAccountInput> = {}) {
+    return this.request<EmailSyncResultDto>(`/email-sync/accounts/${id}/sync`, {
+      method: 'POST',
+      body: JSON.stringify({
+        daysBack: input.daysBack ?? 14,
+        maxMessages: input.maxMessages ?? 35,
+      }),
+    }).then((r) => r.data);
+  }
+
+  parseManualBankEmail(input: ParseManualEmailInput) {
+    return this.request<{
+      parsed: ParsedBankEmailResult;
+      savedItem: EmailParsedTransactionDto | null;
+    }>('/email-sync/parse-manual', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  getEmailParsedItems(params: Record<string, string | number | undefined> = {}) {
+    const sp = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== '') sp.set(k, String(v));
+    }
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.request<EmailParsedTransactionDto[]>(`/email-sync/items${qs}`).then((r) => r.data);
+  }
+
+  confirmEmailParsedItem(id: string, input: ConfirmEmailTransactionInput) {
+    return this.request<{ item: EmailParsedTransactionDto; transactionId: string }>(
+      `/email-sync/items/${id}/confirm`,
+      { method: 'POST', body: JSON.stringify(input) },
+    ).then((r) => r.data);
+  }
+
+  confirmAllEmailParsedItems() {
+    return this.request<{ importedCount: number; skippedCount: number }>(
+      '/email-sync/items/confirm-all',
+      { method: 'POST' },
+    ).then((r) => r.data);
+  }
+
+  ignoreEmailParsedItem(id: string) {
+    return this.request<EmailParsedTransactionDto>(`/email-sync/items/${id}/ignore`, {
+      method: 'POST',
+    }).then((r) => r.data);
+  }
+
+  deleteEmailParsedItem(id: string) {
+    return this.request<{ deleted: boolean; id: string }>(`/email-sync/items/${id}`, {
+      method: 'DELETE',
+    }).then((r) => r.data);
   }
 }

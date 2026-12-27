@@ -111,7 +111,7 @@ export class TransactionsService {
   async create(
     userId: string,
     input: CreateTransactionInput,
-    source: 'MANUAL' | 'RECURRING' | 'CSV_IMPORT' | 'AI_CHAT' | 'AI_OCR' = 'MANUAL',
+    source: 'MANUAL' | 'RECURRING' | 'CSV_IMPORT' | 'AI_CHAT' | 'AI_OCR' | 'EMAIL_SYNC' = 'MANUAL',
   ) {
     const [account, category] = await Promise.all([
       this.prisma.account.findFirst({

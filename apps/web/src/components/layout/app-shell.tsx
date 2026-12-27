@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutGrid,
   LogOut,
+  Mail,
   Moon,
   PieChart,
   Plane,
@@ -35,6 +36,7 @@ import { MobileLiquidDock, type DockNavItem } from '@/components/layout/mobile-l
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Beranda', icon: Home },
   { href: '/transactions', label: 'Transaksi', icon: ArrowLeftRight },
+  { href: '/email-sync', label: 'Email Bank', icon: Mail },
   { href: '/wallets', label: 'Dompet', icon: Wallet },
   { href: '/subscriptions', label: 'Langganan', icon: Layers },
   { href: '/budgets', label: 'Anggaran', icon: PieChart },

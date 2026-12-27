@@ -48,6 +48,9 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
     bloomVel: 0,
     slotWidth: 64,
     lensWidth: 70,
+    dockLeft: 0,
+    dockWidth: 0,
+    isDark: false,
     initialized: false,
     pointerId: null as number | null,
     lastHapticIdx: -1,
@@ -55,9 +58,12 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
-    for (const item of items) {
-      router.prefetch(item.href);
-    }
+    const timer = window.setTimeout(() => {
+      for (const item of items) {
+        router.prefetch(item.href);
+      }
+    }, 650);
+    return () => window.clearTimeout(timer);
   }, [items, router]);
 
   const getSlotCenter = useCallback(
@@ -76,6 +82,8 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
     if (rect.width <= 0) return null;
     const inner = rect.width - PAD_X * 2;
     const slotW = inner / items.length;
+    physicsRef.current.dockLeft = rect.left;
+    physicsRef.current.dockWidth = rect.width;
     physicsRef.current.slotWidth = slotW;
     // Elongated horizontal pill matching the capsule proportions of the menu bar (~1.7-1.9x width vs height)
     physicsRef.current.lensWidth = Math.max(82, Math.min(112, slotW * 1.52));
@@ -107,9 +115,8 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
       sheen.style.opacity = Math.min(1, p.bloom * 1.15).toFixed(3);
     }
 
-    // Proximity magnification & dual-icon illumination inside the liquid glass lens
-    const isDark =
-      typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+    // Pure GPU-composited proximity magnification (no per-frame drop-shadow filter or DOM class reads)
+    const isDark = p.isDark;
     const influenceRadius = Math.max(46, p.slotWidth * 0.9);
 
     for (let i = 0; i < items.length; i++) {
@@ -123,22 +130,12 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
       const proximity =
         p.bloom > 0.05 ? Math.max(0, 1 - dist / influenceRadius) * p.bloom : 0;
 
-      const scale = 1 + proximity * 0.2;
-      const liftY = -proximity * 2.5;
+      const scale = 1 + proximity * 0.18;
+      const liftY = -proximity * 2;
       iconEl.style.transform = `translate3d(0, ${liftY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
 
-      if (proximity > 0.24) {
-        iconEl.style.filter = `drop-shadow(0 0 ${(proximity * 10).toFixed(1)}px rgba(56, 189, 248, ${(
-          proximity * 0.7
-        ).toFixed(2)}))`;
-        if (btnEl) {
-          btnEl.style.color = isDark ? '#38BDF8' : '#2528D0';
-        }
-      } else {
-        iconEl.style.filter = 'none';
-        if (btnEl) {
-          btnEl.style.color = '';
-        }
+      if (btnEl) {
+        btnEl.style.color = proximity > 0.28 ? (isDark ? '#38BDF8' : '#2528D0') : '';
       }
 
       if (labelEl) {
@@ -219,16 +216,18 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
 
   const updatePointerPosition = useCallback(
     (clientX: number) => {
-      const rect = measureDock();
-      if (!rect) return activeIdx;
       const p = physicsRef.current;
+      if (p.dockWidth <= 0) {
+        const measured = measureDock();
+        if (!measured) return activeIdx;
+      }
 
-      const rawX = clientX - rect.left;
+      const rawX = clientX - p.dockLeft;
       const halfLens = p.lensWidth / 2;
-      const minCenter = Math.max(getSlotCenter(0, rect.width), PAD_X + halfLens - 4);
+      const minCenter = Math.max(getSlotCenter(0, p.dockWidth), PAD_X + halfLens - 4);
       const maxCenter = Math.min(
-        getSlotCenter(items.length - 1, rect.width),
-        rect.width - PAD_X - halfLens + 4,
+        getSlotCenter(items.length - 1, p.dockWidth),
+        p.dockWidth - PAD_X - halfLens + 4,
       );
 
       let clampedX = rawX;
@@ -240,7 +239,7 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
 
       p.targetX = clampedX;
 
-      const rel = Math.max(0, Math.min(rect.width - PAD_X * 2 - 0.01, rawX - PAD_X));
+      const rel = Math.max(0, Math.min(p.dockWidth - PAD_X * 2 - 0.01, rawX - PAD_X));
       const idx = Math.max(0, Math.min(items.length - 1, Math.floor(rel / p.slotWidth)));
 
       if (idx !== p.lastHapticIdx) {
@@ -261,7 +260,10 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     e.currentTarget.setPointerCapture(e.pointerId);
 
+    measureDock();
     const p = physicsRef.current;
+    p.isDark =
+      typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
     p.pointerId = e.pointerId;
     p.targetBloom = 1;
     p.lastHapticIdx = -1;
@@ -301,36 +303,7 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
   };
 
   return (
-    <>
-      {/* Hidden SVG Optical Refraction Filter for Real Liquid Lens Distortion */}
-      <svg
-        aria-hidden="true"
-        width="0"
-        height="0"
-        className="pointer-events-none fixed left-0 top-0 h-0 w-0 opacity-0"
-      >
-        <defs>
-          <filter id="ios-liquid-refract" x="-20%" y="-20%" width="140%" height="140%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.015 0.025"
-              numOctaves="2"
-              seed="7"
-              result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="1.8" result="smoothNoise" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="smoothNoise"
-              scale="9"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
-
-      <div className="ui-shell-dock fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom))] inset-x-3.5 z-40 flex items-center justify-between gap-2.5 md:hidden pointer-events-none">
+    <div className="ui-shell-dock fixed bottom-[calc(0.875rem+env(safe-area-inset-bottom))] inset-x-3.5 z-40 flex items-center justify-between gap-2.5 md:hidden pointer-events-none">
         {/* iOS 26 Liquid Glass Tab Capsule */}
         <nav
           ref={navRef}
@@ -428,6 +401,5 @@ export function MobileLiquidDock({ items, onQuickAdd }: MobileLiquidDockProps) {
           <Plus className="h-6 w-6 stroke-[2.4]" />
         </button>
       </div>
-    </>
   );
 }

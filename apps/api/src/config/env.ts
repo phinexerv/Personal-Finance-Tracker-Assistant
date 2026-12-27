@@ -48,6 +48,8 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
   DATA_ENCRYPTION_KEY: z.string().length(64, 'DATA_ENCRYPTION_KEY harus 64 karakter hex (32 byte)'),
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  GOOGLE_GMAIL_REDIRECT_URI: z.string().optional().default(''),
   FACEBOOK_APP_ID: z.string().optional().default(''),
   FACEBOOK_APP_SECRET: z.string().optional().default(''),
   RESEND_API_KEY: z.string().optional().default(''),

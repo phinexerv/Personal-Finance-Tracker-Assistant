@@ -579,12 +579,14 @@ export default function DashboardPage() {
                     fill="url(#indigoColGrad)"
                     barSize={selectedMonths > 8 ? 10 : 16}
                     radius={[8, 8, 2, 2]}
+                    isAnimationActive={false}
                   />
                   <Line
                     type="monotone"
                     dataKey="Saldo"
                     stroke={theme === 'dark' ? '#6366F1' : '#2528D0'}
                     strokeWidth={2.5}
+                    isAnimationActive={false}
                     dot={{ r: 3, fill: theme === 'dark' ? '#818CF8' : '#2528D0', strokeWidth: 0 }}
                     activeDot={{
                       r: 6,
@@ -600,6 +602,7 @@ export default function DashboardPage() {
                     strokeWidth={1.75}
                     strokeDasharray="4 4"
                     dot={false}
+                    isAnimationActive={false}
                   />
                 </ComposedChart>
               </ResponsiveContainer>

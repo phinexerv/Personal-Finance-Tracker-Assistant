@@ -23,6 +23,7 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { TagsModule } from './modules/tags/tags.module';
 import { TransactionsModule } from './modules/transactions/transactions.module';
 import { TravelModule } from './modules/travel/travel.module';
+import { EmailSyncModule } from './modules/email-sync/email-sync.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StorageModule } from './storage/storage.module';
 
@@ -54,6 +55,7 @@ import { StorageModule } from './storage/storage.module';
     AssistantModule,
     ReceiptsModule,
     TravelModule,
+    EmailSyncModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -48,6 +48,7 @@ enum TransactionSource {
   CSV_IMPORT
   AI_CHAT
   AI_OCR
+  EMAIL_SYNC
 }
 
 enum RecurrenceFrequency {
@@ -134,6 +135,28 @@ enum TravelSplitType {
   SHARES
 }
 
+enum EmailAccountProvider {
+  GMAIL_OAUTH
+  IMAP_GMAIL
+  IMAP_OUTLOOK
+  IMAP_YAHOO
+  IMAP_ICLOUD
+  IMAP_CUSTOM
+}
+
+enum EmailAccountStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
+enum EmailTransactionStatus {
+  PENDING
+  IMPORTED
+  IGNORED
+  DUPLICATE
+}
+
 // ==========================================
 // 1. USERS & AUTH
 // ==========================================
@@ -180,10 +203,12 @@ model User {
   aiUsageLogs        AiUsageLog[]
   importJobs         ImportJob[]
   auditLogs          AuditLog[]
-  travelTrips        TravelTrip[]
-  travelExpenses     TravelExpense[]
-  travelItineraries  TravelItineraryItem[]
-  travelSettlements  TravelSettlement[]
+  travelTrips            TravelTrip[]
+  travelExpenses         TravelExpense[]
+  travelItineraries      TravelItineraryItem[]
+  travelSettlements      TravelSettlement[]
+  emailAccounts          EmailAccount[]
+  emailParsedTransactions EmailParsedTransaction[]
 
   @@index([deletedAt])
   @@map("users")
@@ -252,6 +277,7 @@ model Account {
   goals             Goal[]
   goalContributions GoalContribution[]
   importJobs        ImportJob[]
+  emailAccounts     EmailAccount[]
 
   @@index([userId, deletedAt])
   @@map("accounts")
@@ -363,9 +389,10 @@ model Transaction {
   recurringRule RecurringRule?   @relation(fields: [recurringRuleId], references: [id])
   bill          Bill?            @relation(fields: [billId], references: [id])
   importJob     ImportJob?       @relation(fields: [importJobId], references: [id])
-  attachments    Attachment[]
-  tags           TransactionTag[]
-  travelExpenses TravelExpense[]
+  attachments             Attachment[]
+  tags                    TransactionTag[]
+  travelExpenses          TravelExpense[]
+  emailParsedTransactions EmailParsedTransaction[]
 
   @@index([userId, date])
   @@index([userId, categoryId])
@@ -809,4 +836,77 @@ model TravelSettlement {
 
   @@index([tripId, date])
   @@map("travel_settlements")
+}
+
+// ==========================================
+// 12. EMAIL TRANSACTION SYNC (MULTI-ACCOUNT)
+// ==========================================
+
+model EmailAccount {
+  id                   String               @id @default(uuid()) @db.Uuid
+  userId               String               @map("user_id") @db.Uuid
+  email                String               @db.VarChar(255)
+  label                String               @db.VarChar(100)
+  provider             EmailAccountProvider
+  status               EmailAccountStatus   @default(ACTIVE)
+  imapHost             String?              @map("imap_host") @db.VarChar(150)
+  imapPort             Int?                 @map("imap_port")
+  imapSecure           Boolean              @default(true) @map("imap_secure")
+  encryptedCredentials String               @map("encrypted_credentials") @db.Text
+  defaultAccountId     String?              @map("default_account_id") @db.Uuid
+  autoImport           Boolean              @default(false) @map("auto_import")
+  lastSyncedAt         DateTime?            @map("last_synced_at")
+  lastSyncError        String?              @map("last_sync_error") @db.Text
+  totalParsedCount     Int                  @default(0) @map("total_parsed_count")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+  deletedAt            DateTime?            @map("deleted_at")
+
+  user           User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  defaultAccount Account?                 @relation(fields: [defaultAccountId], references: [id], onDelete: SetNull)
+  parsedItems    EmailParsedTransaction[]
+
+  @@unique([userId, email])
+  @@index([userId, deletedAt])
+  @@map("email_accounts")
+}
+
+model EmailParsedTransaction {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  userId              String                 @map("user_id") @db.Uuid
+  emailAccountId      String?                @map("email_account_id") @db.Uuid
+  linkedTransactionId String?                @map("linked_transaction_id") @db.Uuid
+  messageId           String?                @map("message_id") @db.VarChar(255)
+  dedupeHash          String                 @map("dedupe_hash") @db.VarChar(64)
+  senderEmail         String                 @map("sender_email") @db.VarChar(255)
+  subject             String                 @db.VarChar(300)
+  receivedAt          DateTime               @map("received_at")
+  rawSnippet          String?                @map("raw_snippet") @db.Text
+  detectedBank        String                 @map("detected_bank") @db.VarChar(80)
+  institutionId       String?                @map("institution_id") @db.VarChar(60)
+  institutionType     String                 @default("BANK") @map("institution_type") @db.VarChar(20)
+  bankColor           String                 @default("#2528D0") @map("bank_color") @db.VarChar(20)
+  type                TransactionType
+  amount              Decimal                @db.Decimal(18, 2)
+  currency            String                 @default("IDR") @db.VarChar(3)
+  transactionDate     DateTime               @map("transaction_date")
+  merchant            String                 @db.VarChar(150)
+  referenceNumber     String?                @map("reference_number") @db.VarChar(80)
+  accountMask         String?                @map("account_mask") @db.VarChar(40)
+  note                String?                @db.Text
+  suggestedAccountId  String?                @map("suggested_account_id") @db.Uuid
+  suggestedCategoryId String?                @map("suggested_category_id") @db.Uuid
+  confidence          Int                    @default(70)
+  status              EmailTransactionStatus @default(PENDING)
+  createdAt           DateTime               @default(now()) @map("created_at")
+  updatedAt           DateTime               @updatedAt @map("updated_at")
+
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailAccount      EmailAccount? @relation(fields: [emailAccountId], references: [id], onDelete: SetNull)
+  linkedTransaction Transaction?  @relation(fields: [linkedTransactionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, receivedAt])
+  @@index([userId, dedupeHash])
+  @@index([userId, emailAccountId])
+  @@map("email_parsed_transactions")
 }

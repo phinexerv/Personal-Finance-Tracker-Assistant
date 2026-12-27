@@ -11,7 +11,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'ios-glass ios-glass-card rounded-[28px] p-5 sm:p-6 transition-all duration-300 hover:border-[var(--border-strong)]',
+        'ios-glass ios-glass-card rounded-[28px] p-5 sm:p-6 transition-colors duration-200 hover:border-[var(--border-strong)]',
         className,
       )}
     >
