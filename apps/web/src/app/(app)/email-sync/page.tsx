@@ -633,6 +633,8 @@ export default function EmailSyncPage() {
                 onChange={(e) => setSyncDaysBack(Number(e.target.value))}
                 className="rounded-xl bg-white/15 border border-white/25 px-2 py-1 text-xs font-semibold text-white [&>option]:text-slate-900"
               >
+                <option value={1}>Hari ini (1 hari)</option>
+                <option value={3}>3 hari</option>
                 <option value={7}>7 hari</option>
                 <option value={14}>14 hari</option>
                 <option value={30}>30 hari</option>
@@ -738,8 +740,9 @@ export default function EmailSyncPage() {
           </p>
           {lastScanReport.scannedMessages === 0 && (
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Tidak ada email notifikasi bank ditemukan pada rentang {syncDaysBack} hari terakhir.
-              Coba naikkan rentang pindai menjadi 30 atau 60 hari lalu klik Pindai Sekarang.
+              Tidak ada email notifikasi bank ditemukan pada rentang{' '}
+              {syncDaysBack === 1 ? 'hari ini (1 hari terakhir)' : `${syncDaysBack} hari terakhir`}.
+              Coba perluas rentang pindai (mis. 7, 14, atau 30 hari) lalu klik Pindai Sekarang.
             </p>
           )}
           {lastScanReport.scannedMessages > 0 &&
