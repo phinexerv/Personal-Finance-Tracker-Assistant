@@ -25,9 +25,13 @@ import {
   formatCurrency,
   type ConnectImapEmailAccountInput,
 } from '@fintrack/shared';
-import type { EmailAccountDto, EmailParsedTransactionDto } from '@fintrack/api-client';
+import type {
+  EmailAccountDto,
+  EmailParsedTransactionDto,
+  EmailSyncResultDto,
+} from '@fintrack/api-client';
 import { apiClient } from '@/lib/api';
-import { requestLoginGmailReadToken } from '@/lib/gmail-gis';
+import { preloadGoogleGsiScript, requestLoginGmailReadToken } from '@/lib/gmail-gis';
 import { useAppContext } from '@/components/providers';
 import { Button, Card, EmptyState } from '@/components/ui/primitives';
 import { ConnectEmailModal } from '@/components/email-sync/connect-email-modal';
@@ -86,6 +90,8 @@ export default function EmailSyncPage() {
   const [loading, setLoading] = useState(true);
 
   const [activatingLoginEmail, setActivatingLoginEmail] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [lastScanReport, setLastScanReport] = useState<EmailSyncResultDto | null>(null);
   const [connectModalOpen, setConnectModalOpen] = useState(false);
   const [modalPrefillEmail, setModalPrefillEmail] = useState<string | null>(null);
   const [modalPrefillLabel, setModalPrefillLabel] = useState<string | null>(null);
@@ -144,6 +150,8 @@ export default function EmailSyncPage() {
 
   useEffect(() => {
     void loadAll();
+    // Preload Google SDK sejak awal agar popup izin baca Gmail tidak diblokir browser mobile/Safari
+    void preloadGoogleGsiScript().catch(() => undefined);
   }, [loadAll]);
 
   useEffect(() => {
@@ -212,6 +220,7 @@ export default function EmailSyncPage() {
 
   // Aktivasi 1-klik langsung pada email akun yang sedang login (Google Identity Services atau OAuth)
   async function handleActivateLoginEmail() {
+    setActionError(null);
     if (gmailOAuthEnabled) {
       setActivatingLoginEmail(true);
       try {
@@ -219,7 +228,9 @@ export default function EmailSyncPage() {
         window.location.href = url;
         return;
       } catch (err) {
-        toast(err instanceof Error ? err.message : 'Gagal membuka otorisasi Gmail', 'error');
+        const msg = err instanceof Error ? err.message : 'Gagal membuka otorisasi Gmail';
+        setActionError(msg);
+        toast(msg, 'error');
         setActivatingLoginEmail(false);
         return;
       }
@@ -236,6 +247,7 @@ export default function EmailSyncPage() {
           syncImmediately: true,
           daysBack: syncDaysBack,
         });
+        if (result.syncResult) setLastScanReport(result.syncResult);
         const detected = result.syncResult?.detectedCount ?? 0;
         const scanned = result.syncResult?.scannedMessages ?? 0;
         toast(
@@ -245,12 +257,12 @@ export default function EmailSyncPage() {
         if ((result.syncResult?.autoImportedCount ?? 0) > 0) triggerRefresh();
         await loadAll();
       } catch (err) {
-        toast(
+        const msg =
           err instanceof Error
             ? err.message
-            : 'Gagal mengaktifkan baca email Google. Anda bisa memakai App Password sebagai alternatif.',
-          'error',
-        );
+            : 'Gagal mengaktifkan baca email Google. Anda bisa memakai App Password sebagai alternatif.';
+        setActionError(msg);
+        toast(msg, 'error');
       } finally {
         setActivatingLoginEmail(false);
       }
@@ -284,6 +296,7 @@ export default function EmailSyncPage() {
   }
 
   async function handleSyncAccount(acc: EmailAccountDto) {
+    setActionError(null);
     setSyncingAccountId(acc.id);
     try {
       // Jika ini akun Gmail login & token GIS habis, otomatis segarkan token terlebih dahulu
@@ -295,6 +308,7 @@ export default function EmailSyncPage() {
           syncImmediately: true,
           daysBack: syncDaysBack,
         });
+        if (result.syncResult) setLastScanReport(result.syncResult);
         toast(
           `Selesai pindai ${result.syncResult?.scannedMessages ?? 0} email dari ${acc.email}: ${result.syncResult?.detectedCount ?? 0} transaksi baru terdeteksi.`,
           'success',
@@ -308,6 +322,7 @@ export default function EmailSyncPage() {
         daysBack: syncDaysBack,
         maxMessages: 35,
       });
+      setLastScanReport(res);
       toast(
         `Selesai pindai ${res.scannedMessages} email dari ${res.email}: ${res.detectedCount} transaksi baru terdeteksi.`,
         'success',
@@ -315,7 +330,9 @@ export default function EmailSyncPage() {
       if (res.autoImportedCount > 0) triggerRefresh();
       await loadAll();
     } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal menyinkronkan email', 'error');
+      const msg = err instanceof Error ? err.message : 'Gagal menyinkronkan email';
+      setActionError(msg);
+      toast(msg, 'error');
       await loadAll();
     } finally {
       setSyncingAccountId(null);
@@ -659,6 +676,89 @@ export default function EmailSyncPage() {
           </div>
         )}
       </Card>
+
+      {/* Persistent Action Error Diagnostic Banner (with instant App Password fallback) */}
+      {actionError && (
+        <Card className="border-expense/40 bg-expense/5 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 text-xs text-expense">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-bold">Kendala Koneksi / Pemindaian Email</p>
+                <p className="text-[var(--text-primary)]">{actionError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Tutup
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pl-6">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setActionError(null);
+                setModalPrefillEmail(effectiveLoginEmail);
+                setModalPrefillLabel('Email Login Utama');
+                setConnectModalOpen(true);
+              }}
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              Hubungkan via App Password (Langsung Jalan)
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Last Scan Diagnostic Summary */}
+      {lastScanReport && (
+        <Card className="border-primary/25 bg-primary/5 space-y-2 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-bold text-primary">
+              Hasil Pemindaian Terakhir ({lastScanReport.email})
+            </p>
+            <button
+              type="button"
+              onClick={() => setLastScanReport(null)}
+              className="text-[11px] font-semibold text-[var(--text-secondary)]"
+            >
+              Tutup
+            </button>
+          </div>
+          <p className="text-[var(--text-primary)]">
+            Dipindai <strong>{lastScanReport.scannedMessages}</strong> email →{' '}
+            <strong className="text-income">{lastScanReport.detectedCount}</strong> transaksi baru
+            terdeteksi, <strong>{lastScanReport.duplicateCount}</strong> sudah tercatat sebelumnya,{' '}
+            <strong>{lastScanReport.skippedNoiseCount}</strong> bukan transaksi bank.
+          </p>
+          {lastScanReport.scannedMessages === 0 && (
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Tidak ada email notifikasi bank ditemukan pada rentang {syncDaysBack} hari terakhir.
+              Coba naikkan rentang pindai menjadi 30 atau 60 hari lalu klik Pindai Sekarang.
+            </p>
+          )}
+          {lastScanReport.scannedMessages > 0 &&
+            lastScanReport.detectedCount === 0 &&
+            lastScanReport.sampleScanned &&
+            lastScanReport.sampleScanned.length > 0 && (
+              <div className="rounded-xl bg-surface/75 border border-[var(--hairline)] p-2.5 space-y-1">
+                <p className="font-semibold text-[11px] text-[var(--text-secondary)]">
+                  Contoh email yang dipindai (belum cocok format transaksi):
+                </p>
+                {lastScanReport.sampleScanned.map((s, idx) => (
+                  <p key={idx} className="text-[11px] truncate">
+                    • <strong>{s.from}</strong> — {s.subject}
+                  </p>
+                ))}
+              </div>
+            )}
+        </Card>
+      )}
 
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

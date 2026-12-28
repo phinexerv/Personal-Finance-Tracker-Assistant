@@ -65,8 +65,9 @@ export function stripHtmlToText(raw: string): string {
   return raw
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ' : ')
     .replace(/<(br|\/p|\/div|\/tr|\/li|\/h[1-6])[^>]*>/gi, '\n')
-    .replace(/<td[^>]*>/gi, ' ')
+    .replace(/<t[dh][^>]*>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -80,50 +81,63 @@ export function stripHtmlToText(raw: string): string {
 }
 
 function extractReadableBody(rawMime: string): string {
-  // Cek boundary multipart
-  const boundaryMatch = rawMime.match(/boundary="?([^";\r\n]+)"?/i);
-  if (boundaryMatch) {
-    const boundary = boundaryMatch[1];
-    const parts = rawMime.split(`--${boundary}`);
-    let plainCandidate = '';
-    let htmlCandidate = '';
+  // Cek boundary multipart (termasuk dari top-level header jika full RFC822)
+  const boundaryMatches = Array.from(rawMime.matchAll(/boundary="?([^";\r\n]+)"?/gi)).map(
+    (m) => m[1],
+  );
+  if (boundaryMatches.length > 0) {
+    const plainParts: string[] = [];
+    const htmlParts: string[] = [];
 
-    for (const part of parts) {
-      const splitIdx = part.search(/\r?\n\r?\n/);
-      if (splitIdx === -1) continue;
-      const partHeaders = part.slice(0, splitIdx);
-      let partBody = part.slice(splitIdx).trim();
-      if (!partBody || partBody.startsWith('--')) continue;
+    for (const boundary of boundaryMatches) {
+      const parts = rawMime.split(`--${boundary}`);
+      for (const part of parts) {
+        const splitIdx = part.search(/\r?\n\r?\n/);
+        if (splitIdx === -1) continue;
+        const partHeaders = part.slice(0, splitIdx);
+        let partBody = part.slice(splitIdx).trim();
+        if (!partBody || partBody.startsWith('--')) continue;
+        // Skip nested multipart container wrapper itself
+        if (/content-type:\s*multipart\//i.test(partHeaders)) continue;
 
-      if (/content-transfer-encoding:\s*base64/i.test(partHeaders)) {
-        try {
-          partBody = Buffer.from(partBody.replace(/\s+/g, ''), 'base64').toString('utf8');
-        } catch {
-          // keep raw
+        if (/content-transfer-encoding:\s*base64/i.test(partHeaders)) {
+          try {
+            partBody = Buffer.from(partBody.replace(/\s+/g, ''), 'base64').toString('utf8');
+          } catch {
+            // keep raw
+          }
+        } else if (/content-transfer-encoding:\s*quoted-printable/i.test(partHeaders)) {
+          partBody = decodeQuotedPrintable(partBody);
         }
-      } else if (/content-transfer-encoding:\s*quoted-printable/i.test(partHeaders)) {
-        partBody = decodeQuotedPrintable(partBody);
-      }
 
-      if (/content-type:\s*text\/plain/i.test(partHeaders)) {
-        plainCandidate += `\n${partBody}`;
-      } else if (/content-type:\s*text\/html/i.test(partHeaders)) {
-        htmlCandidate += `\n${stripHtmlToText(partBody)}`;
+        if (/content-type:\s*text\/plain/i.test(partHeaders)) {
+          plainParts.push(partBody.trim());
+        } else if (/content-type:\s*text\/html/i.test(partHeaders)) {
+          htmlParts.push(stripHtmlToText(partBody));
+        }
       }
     }
 
-    if (plainCandidate.trim().length > 20) return plainCandidate.trim().slice(0, 15_000);
-    if (htmlCandidate.trim().length > 20) return htmlCandidate.trim().slice(0, 15_000);
+    const plainText = plainParts.join('\n').trim();
+    const htmlText = htmlParts.join('\n').trim();
+    // Banyak bank Indonesia mengirim text/plain kosong/stub lalu detail lengkap di text/html
+    const combined =
+      htmlText.length > plainText.length ? `${htmlText}\n${plainText}`.trim() : `${plainText}\n${htmlText}`.trim();
+    if (combined.length > 15) return combined.slice(0, 15_000);
   }
 
-  let body = rawMime;
-  if (/^[A-Za-z0-9+/=\r\n]{80,}$/.test(body.trim())) {
+  // Strip top-level RFC822 headers jika ada
+  const bodyStart = rawMime.search(/\r?\n\r?\n/);
+  const headersBlock = bodyStart > 0 ? rawMime.slice(0, bodyStart) : '';
+  let body = bodyStart > 0 ? rawMime.slice(bodyStart).trim() : rawMime;
+
+  if (/content-transfer-encoding:\s*base64/i.test(headersBlock) || /^[A-Za-z0-9+/=\r\n]{80,}$/.test(body.trim())) {
     try {
       body = Buffer.from(body.replace(/\s+/g, ''), 'base64').toString('utf8');
     } catch {
       // ignore
     }
-  } else if (/=[0-9A-F]{2}/i.test(body)) {
+  } else if (/content-transfer-encoding:\s*quoted-printable/i.test(headersBlock) || /=[0-9A-F]{2}/i.test(body)) {
     body = decodeQuotedPrintable(body);
   }
   return stripHtmlToText(body).slice(0, 15_000);
@@ -331,13 +345,14 @@ export async function fetchRecentImapMessages(
         // Prefilter cepat: hanya unduh body jika pengirim/subjek berpotensi notifikasi bank/e-wallet/transaksi
         const hint = `${from} ${subject}`.toLowerCase();
         const looksFinancial =
-          /(bca|mandiri|livin|bni|wondr|bri|brimo|bsi|byond|jago|seabank|blu|cimb|octo|jenius|permata|danamon|ocbc|btn|mega|neo|superbank|gopay|gojek|ovo|dana|shopee|flip|linkaja|paypal|wise|bank|transaksi|transfer|pembayaran|qris|debit|kredit|mutasi|tagihan|dana masuk|uang masuk|receipt|payment|invoice)/i.test(
+          /(bca|mandiri|livin|bni|wondr|bri|brimo|bsi|byond|jago|seabank|blu|cimb|octo|jenius|permata|danamon|ocbc|btn|mega|neo|superbank|gopay|gojek|grab|ovo|dana|shopee|tokopedia|flip|linkaja|paypal|wise|bank|transaksi|transfer|pembayaran|pembelian|bayar|qris|bi-?fast|debit|kredit|mutasi|tagihan|dana masuk|uang masuk|uang keluar|bukti|struk|notifikasi|receipt|payment|invoice|top ?up)/i.test(
             hint,
           );
 
         if (!looksFinancial) continue;
 
-        const bodyRaw = await session.command(`UID FETCH ${uid} (BODY.PEEK[TEXT]<0.28000>)`, 12_000);
+        // Ambil RFC822 lengkap (header Content-Type + boundary + body) hingga 40 KB agar decoding multipart akurat
+        const bodyRaw = await session.command(`UID FETCH ${uid} (BODY.PEEK[]<0.40000>)`, 12_000);
         const parsedDate = dateStr ? new Date(dateStr) : new Date();
 
         results.push({

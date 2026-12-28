@@ -97,6 +97,7 @@ export interface EmailSyncResultDto {
   autoImportedCount: number;
   duplicateCount: number;
   skippedNoiseCount: number;
+  sampleScanned?: Array<{ from: string; subject: string }>;
 }
 
 export interface TravelTripWithAnalyticsDto extends TravelTripRecord {

@@ -713,6 +713,10 @@ export class EmailSyncService {
       autoImportedCount,
       duplicateCount,
       skippedNoiseCount,
+      sampleScanned: rawMessages.slice(0, 5).map((m) => ({
+        from: m.from.slice(0, 80),
+        subject: m.subject.slice(0, 100),
+      })),
     };
   }
 

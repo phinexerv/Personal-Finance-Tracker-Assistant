@@ -107,7 +107,21 @@ export async function fetchGmailProfileEmail(accessToken: string): Promise<strin
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new Error('Gagal membaca profil email Gmail');
+    let detail = '';
+    try {
+      const errJson = (await res.json()) as { error?: { message?: string; status?: string } };
+      detail = errJson.error?.message || errJson.error?.status || '';
+    } catch {
+      detail = await res.text().catch(() => '');
+    }
+    if (/gmail api has not been used|disabled/i.test(detail)) {
+      throw new Error(
+        'Gmail API belum diaktifkan di Google Cloud Console untuk proyek OAuth Anda. Aktifkan Gmail API atau gunakan metode App Password.',
+      );
+    }
+    throw new Error(
+      detail ? `Gagal membaca profil Gmail: ${detail.slice(0, 180)}` : 'Gagal membaca profil email Gmail',
+    );
   }
   const json = (await res.json()) as { emailAddress?: string };
   if (!json.emailAddress) {
@@ -127,21 +141,36 @@ function decodeBase64Url(data: string): string {
   return Buffer.from(normalized, 'base64').toString('utf8');
 }
 
-function extractGmailBody(payload?: GmailPayloadPart): string {
-  if (!payload) return '';
+function collectGmailBodies(
+  payload: GmailPayloadPart | undefined,
+  out: { plain: string[]; html: string[] },
+): void {
+  if (!payload) return;
   if (payload.body?.data) {
-    const text = decodeBase64Url(payload.body.data);
-    return payload.mimeType === 'text/html' ? stripHtmlToText(text) : text;
-  }
-  if (Array.isArray(payload.parts)) {
-    const plain = payload.parts.find((p) => p.mimeType === 'text/plain' && p.body?.data);
-    if (plain?.body?.data) return decodeBase64Url(plain.body.data);
-    for (const part of payload.parts) {
-      const nested = extractGmailBody(part);
-      if (nested.trim()) return nested;
+    const decoded = decodeBase64Url(payload.body.data);
+    if (payload.mimeType === 'text/html') {
+      out.html.push(stripHtmlToText(decoded));
+    } else if (payload.mimeType === 'text/plain' || !payload.mimeType) {
+      out.plain.push(decoded);
     }
   }
-  return '';
+  if (Array.isArray(payload.parts)) {
+    for (const part of payload.parts) {
+      collectGmailBodies(part, out);
+    }
+  }
+}
+
+function extractGmailBody(payload?: GmailPayloadPart): string {
+  const collected = { plain: [] as string[], html: [] as string[] };
+  collectGmailBodies(payload, collected);
+  const plainText = collected.plain.join('\n').trim();
+  const htmlText = collected.html.join('\n').trim();
+  // Banyak email bank Indonesia menaruh detail tabel transaksi di text/html sementara text/plain hanya placeholder
+  if (htmlText.length > plainText.length) {
+    return `${htmlText}\n${plainText}`.trim();
+  }
+  return `${plainText}\n${htmlText}`.trim();
 }
 
 export async function fetchRecentGmailBankMessages(
@@ -149,14 +178,23 @@ export async function fetchRecentGmailBankMessages(
   daysBack = 14,
   maxMessages = 35,
 ): Promise<FetchedGmailMessage[]> {
-  const query = `newer_than:${Math.max(1, Math.min(90, daysBack))}d (bca OR mandiri OR livin OR bni OR wondr OR bri OR brimo OR bsi OR jago OR seabank OR cimb OR jenius OR permata OR danamon OR ocbc OR gopay OR ovo OR dana OR shopeepay OR flip OR qris OR transaksi OR transfer OR pembayaran OR "dana masuk" OR "uang masuk")`;
+  const query = `newer_than:${Math.max(1, Math.min(90, daysBack))}d (bca OR mandiri OR livin OR bni OR wondr OR bri OR brimo OR bsi OR jago OR seabank OR blu OR cimb OR octo OR jenius OR permata OR danamon OR ocbc OR gopay OR ovo OR dana OR shopeepay OR flip OR qris OR transaksi OR transfer OR pembayaran OR pembelian OR mutasi OR "bukti transaksi" OR "dana masuk" OR "uang masuk" OR "uang keluar" OR Rp OR IDR)`;
   const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${Math.min(50, maxMessages)}&q=${encodeURIComponent(query)}`;
 
   const listRes = await fetch(listUrl, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!listRes.ok) {
-    throw new Error('Gagal membaca daftar pesan Gmail');
+    let detail = '';
+    try {
+      const errJson = (await listRes.json()) as { error?: { message?: string } };
+      detail = errJson.error?.message || '';
+    } catch {
+      detail = await listRes.text().catch(() => '');
+    }
+    throw new Error(
+      detail ? `Gagal membaca pesan Gmail: ${detail.slice(0, 180)}` : 'Gagal membaca daftar pesan Gmail',
+    );
   }
   const listJson = (await listRes.json()) as { messages?: Array<{ id: string }> };
   const refs = listJson.messages ?? [];

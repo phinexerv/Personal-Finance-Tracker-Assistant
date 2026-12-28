@@ -44,12 +44,23 @@ export function setLoginGmailGisEnabled(enabled: boolean): void {
   }
 }
 
-function loadGoogleGsiScript(): Promise<void> {
+function getGoogleOAuth2(): GoogleOAuth2Namespace | null {
+  if (typeof window === 'undefined') return null;
+  return (
+    (window as unknown as { google?: { accounts?: { oauth2?: GoogleOAuth2Namespace } } }).google
+      ?.accounts?.oauth2 ?? null
+  );
+}
+
+export function preloadGoogleGsiScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve();
+  if (getGoogleOAuth2()) return Promise.resolve();
+
   return new Promise((resolve, reject) => {
     const id = 'google-gsi-sdk';
     const existing = document.getElementById(id) as HTMLScriptElement | null;
     if (existing) {
-      if (existing.dataset.loaded === '1' || (window as unknown as { google?: unknown }).google) {
+      if (existing.dataset.loaded === '1' || getGoogleOAuth2()) {
         resolve();
         return;
       }
@@ -74,49 +85,32 @@ function loadGoogleGsiScript(): Promise<void> {
   });
 }
 
-/**
- * Meminta izin baca-saja Gmail (gmail.readonly) langsung untuk email yang sedang login
- * menggunakan Google Identity Services (tanpa perlu login ulang akun lain / tanpa App Password).
- */
-export async function requestLoginGmailReadToken(
+function openTokenRequest(
+  oauth2: GoogleOAuth2Namespace,
+  clientId: string,
   loginEmail: string | null | undefined,
-  options: { silent?: boolean } = {},
+  silent: boolean,
 ): Promise<{ accessToken: string; expiresInSeconds: number }> {
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
-  if (!clientId) {
-    throw new Error('Google Client ID belum tersedia di konfigurasi web');
-  }
-
-  await loadGoogleGsiScript();
-
-  const oauth2 = (
-    window as unknown as { google?: { accounts?: { oauth2?: GoogleOAuth2Namespace } } }
-  ).google?.accounts?.oauth2;
-
-  if (!oauth2) {
-    throw new Error('Layanan otorisasi Google belum siap. Coba muat ulang halaman.');
-  }
-
   return new Promise((resolve, reject) => {
     const timer = window.setTimeout(() => {
-      reject(new Error('Permintaan izin Gmail dibatalkan atau timeout.'));
-    }, options.silent ? 8_000 : 90_000);
+      reject(
+        new Error(
+          'Permintaan izin Gmail timeout atau popup diblokir browser. Izinkan popup atau gunakan metode App Password.',
+        ),
+      );
+    }, silent ? 8_000 : 90_000);
 
+    const promptMode = silent ? 'none' : 'consent';
     const client = oauth2.initTokenClient({
       client_id: clientId,
       scope: GMAIL_READONLY_SCOPE,
       hint: loginEmail || undefined,
-      prompt: options.silent ? 'none' : '',
+      prompt: promptMode,
       callback: (resp) => {
         window.clearTimeout(timer);
         if (resp.error || !resp.access_token) {
-          reject(
-            new Error(
-              resp.error_description ||
-                resp.error ||
-                'Izin baca email Gmail tidak disetujui.',
-            ),
-          );
+          const errDetail = resp.error_description || resp.error || 'Izin baca email Gmail ditolak.';
+          reject(new Error(`Google menolak akses baca email (${errDetail}).`));
           return;
         }
         setLoginGmailGisEnabled(true);
@@ -127,13 +121,54 @@ export async function requestLoginGmailReadToken(
       },
       error_callback: (err) => {
         window.clearTimeout(timer);
-        reject(new Error(err.message || 'Popup izin Google ditutup sebelum selesai.'));
+        if (err.type === 'popup_failed_to_open') {
+          reject(
+            new Error(
+              'Popup izin Google diblokir oleh browser Anda. Izinkan popup untuk situs ini atau gunakan tombol "Pakai App Password".',
+            ),
+          );
+          return;
+        }
+        if (err.type === 'popup_closed') {
+          reject(new Error('Jendela izin Google ditutup sebelum Anda menekan Izinkan.'));
+          return;
+        }
+        reject(new Error(err.message || err.type || 'Gagal membuka jendela izin Google.'));
       },
     });
 
+    // Dipanggil sinkron pada user-click agar browser mobile & Safari tidak memblokir popup
     client.requestAccessToken({
-      prompt: options.silent ? 'none' : '',
+      prompt: promptMode,
       hint: loginEmail || undefined,
     });
+  });
+}
+
+/**
+ * Meminta izin baca-saja Gmail (gmail.readonly) langsung untuk email yang sedang login.
+ * Bila SDK Google sudah di-preload, jendela izin dibuka secara SINKRON pada klik tombol.
+ */
+export function requestLoginGmailReadToken(
+  loginEmail: string | null | undefined,
+  options: { silent?: boolean } = {},
+): Promise<{ accessToken: string; expiresInSeconds: number }> {
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
+  if (!clientId) {
+    return Promise.reject(new Error('Google Client ID belum tersedia di konfigurasi web.'));
+  }
+
+  const silent = Boolean(options.silent);
+  const existingOAuth2 = getGoogleOAuth2();
+  if (existingOAuth2) {
+    return openTokenRequest(existingOAuth2, clientId, loginEmail, silent);
+  }
+
+  return preloadGoogleGsiScript().then(() => {
+    const oauth2 = getGoogleOAuth2();
+    if (!oauth2) {
+      throw new Error('Layanan otorisasi Google belum siap. Muat ulang halaman lalu coba lagi.');
+    }
+    return openTokenRequest(oauth2, clientId, loginEmail, silent);
   });
 }

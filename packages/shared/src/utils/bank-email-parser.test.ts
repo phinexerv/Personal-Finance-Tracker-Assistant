@@ -96,4 +96,28 @@ describe('bank-email-parser', () => {
     });
     expect(failed.isTransaction).toBe(false);
   });
+
+  it('parses multi-line HTML-table bank receipts without confusing admin fee or ending balance', () => {
+    const res = parseBankEmail({
+      from: 'BCA <bca@bca.co.id>',
+      subject: 'Bukti Transaksi Transfer BI-FAST',
+      body: `
+        Status Transaksi Berhasil
+        Nama Penerima
+        WARUNG SATE SENAYAN
+        Biaya Transaksi
+        Rp 2.500,00
+        Nominal
+        Rp 185.000,00
+        Saldo Akhir
+        Rp 4.912.500,00
+      `,
+    });
+
+    expect(res.isTransaction).toBe(true);
+    expect(res.detectedBank).toBe('BCA');
+    expect(res.type).toBe('EXPENSE');
+    expect(res.amount).toBe('185000.00');
+    expect(res.merchant).toContain('WARUNG SATE SENAYAN');
+  });
 });

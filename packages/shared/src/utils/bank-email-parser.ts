@@ -374,20 +374,22 @@ function extractAmountAndCurrency(subject: string, body: string): {
 
   const candidates: Array<{ amount: number; currency: string; priority: number }> = [];
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i].trim();
     if (!line) continue;
+    const prevLine = i > 0 ? lines[i - 1].trim().toLowerCase() : '';
     const lower = line.toLowerCase();
+    const context = `${prevLine} ${lower}`;
 
-    // Hindari baris saldo akhir / sisa saldo / limit
+    // Hindari baris saldo akhir / sisa saldo / biaya admin / limit
     const isBalanceLine =
-      /(saldo\s*(akhir|tersedia|sekarang)|sisa\s*(saldo|limit)|available\s*balance|biaya\s*admin)/i.test(
-        lower,
+      /(saldo\s*(akhir|tersedia|sekarang)|sisa\s*(saldo|limit)|available\s*balance|biaya\s*(admin|transaksi|transfer|layanan)|admin\s*fee)/i.test(
+        context,
       );
 
     const isPrimaryAmountLine =
-      /(nominal|jumlah|total\s*(bayar|transaksi|pembayaran|transfer)?|sebesar|amount|nilai\s*transaksi|dana\s*(masuk|keluar))/i.test(
-        lower,
+      /(nominal|jumlah(\s*transaksi|\s*transfer|\s*pembayaran)?|total(\s*bayar|\s*transaksi|\s*pembayaran|\s*transfer|\s*pembelian|\s*tagihan)?|sebesar|amount|nilai\s*transaksi|dana\s*(masuk|keluar)|uang\s*(masuk|keluar))/i.test(
+        context,
       );
 
     let match: RegExpExecArray | null;
@@ -401,8 +403,8 @@ function extractAmountAndCurrency(subject: string, body: string): {
       if (currency === 'IDR' && num < 100) continue;
 
       let priority = 1;
-      if (isPrimaryAmountLine) priority += 5;
-      if (isBalanceLine) priority -= 4;
+      if (isPrimaryAmountLine) priority += 6;
+      if (isBalanceLine) priority -= 5;
       candidates.push({ amount: num, currency, priority });
     }
   }
@@ -447,15 +449,15 @@ function extractMerchant(subject: string, body: string, type: 'INCOME' | 'EXPENS
   const labeledPatterns =
     type === 'INCOME'
       ? [
-          /(?:nama\s*pengirim|pengirim|dari\s*rekening|dari|sender)\s*[:\-]\s*([^\r\n]+)/i,
-          /(?:keterangan|berita|catatan|remark)\s*[:\-]\s*([^\r\n]+)/i,
+          /(?:nama\s*pengirim|pengirim|dari\s*rekening|dari|sender)\s*(?:[:\-|]|\r?\n)\s*([^\r\n|]+)/i,
+          /(?:keterangan|berita|catatan|remark)\s*(?:[:\-|]|\r?\n)\s*([^\r\n|]+)/i,
           /transfer\s+dari\s+([A-Za-z0-9 .,'&_-]{2,60})/i,
         ]
       : [
-          /(?:nama\s*merchant|merchant|toko|lokasi|penyedia\s*jasa)\s*[:\-]\s*([^\r\n]+)/i,
-          /(?:nama\s*penerima|penerima|kepada|tujuan|beneficiary|recipient)\s*[:\-]\s*([^\r\n]+)/i,
+          /(?:nama\s*merchant|merchant|toko|lokasi|penyedia\s*jasa|nama\s*toko)\s*(?:[:\-|]|\r?\n)\s*([^\r\n|]+)/i,
+          /(?:nama\s*penerima|penerima|kepada|tujuan|beneficiary|recipient)\s*(?:[:\-|]|\r?\n)\s*([^\r\n|]+)/i,
           /(?:pembayaran\s*(?:qris\s*)?(?:ke|di)|transfer\s*ke)\s+([A-Za-z0-9 .,'&_-]{2,60})/i,
-          /(?:keterangan|berita|catatan)\s*[:\-]\s*([^\r\n]+)/i,
+          /(?:keterangan|berita|catatan)\s*(?:[:\-|]|\r?\n)\s*([^\r\n|]+)/i,
         ];
 
   const text = `${body}\n${subject}`;
