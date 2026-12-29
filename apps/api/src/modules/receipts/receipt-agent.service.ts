@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { categorizeIndonesianMerchant } from '@fintrack/shared';
 import { getEnv } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ReceiptLlmClient, type LlmUsage } from './receipt-llm.client';
@@ -777,7 +778,24 @@ export class ReceiptAgentService {
       if (hit) return { id: hit.id, name: hit.name, source: 'ai' };
     }
 
-    const haystack = `${receipt.merchant} ${receipt.items.map((i) => i.name).join(' ')}`;
+    const itemsText = receipt.items.map((i) => i.name).join(' ');
+    const skillResult = categorizeIndonesianMerchant({
+      merchant: receipt.merchant,
+      text: itemsText,
+      type: 'EXPENSE',
+    });
+    if (skillResult.matchedKeyword) {
+      const lowerHint = skillResult.categoryName.toLowerCase();
+      const skillHit =
+        categories.find((c) => c.name.toLowerCase() === lowerHint) ??
+        categories.find(
+          (c) =>
+            c.name.toLowerCase().includes(lowerHint) || lowerHint.includes(c.name.toLowerCase()),
+        );
+      if (skillHit) return { id: skillHit.id, name: skillHit.name, source: 'keyword' };
+    }
+
+    const haystack = `${receipt.merchant} ${itemsText}`;
     for (const rule of KEYWORD_RULES) {
       if (!rule.pattern.test(haystack)) continue;
       const hit = categories.find((c) =>

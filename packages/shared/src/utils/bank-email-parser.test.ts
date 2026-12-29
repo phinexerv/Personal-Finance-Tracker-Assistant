@@ -25,7 +25,7 @@ describe('bank-email-parser', () => {
     expect(res.transactionDate).toBe('2026-12-27');
     expect(res.merchant).toContain('KOPI KENANGAN');
     expect(res.referenceNumber).toBe('BCA992837461');
-    expect(res.categoryHint).toBe('Makanan & Minuman');
+    expect(res.categoryHint).toBe('Makan & Minum');
   });
 
   it('parses Mandiri Livin incoming transfer (INCOME) accurately', () => {
@@ -65,7 +65,7 @@ describe('bank-email-parser', () => {
     expect(jago.detectedBank).toBe('Bank Jago');
     expect(jago.type).toBe('EXPENSE');
     expect(jago.amount).toBe('275500.00');
-    expect(jago.categoryHint).toBe('Belanja');
+    expect(jago.categoryHint).toBe('Belanja Kebutuhan');
 
     const gopay = parseBankEmail({
       from: 'GoPay <no-reply@gopay.co.id>',
@@ -119,5 +119,63 @@ describe('bank-email-parser', () => {
     expect(res.type).toBe('EXPENSE');
     expect(res.amount).toBe('185000.00');
     expect(res.merchant).toContain('WARUNG SATE SENAYAN');
+  });
+
+  it('automatically detects SPBU / fuel station notifications as Transportasi', () => {
+    const spbu = parseBankEmail({
+      from: 'BCA <bca@bca.co.id>',
+      subject: 'Notifikasi Transaksi Pembayaran QRIS Berhasil',
+      body: `
+        Transaksi QRIS Anda berhasil diproses.
+        Tanggal: 29 Des 2026
+        Nama Merchant: SPBU 34.12801 TEBET
+        Nominal: Rp 150.000,00
+      `,
+    });
+
+    expect(spbu.isTransaction).toBe(true);
+    expect(spbu.detectedBank).toBe('BCA');
+    expect(spbu.type).toBe('EXPENSE');
+    expect(spbu.amount).toBe('150000.00');
+    expect(spbu.categoryHint).toBe('Transportasi');
+
+    const shell = parseBankEmail({
+      from: "Livin' by Mandiri <noreply@bankmandiri.co.id>",
+      subject: 'Transaksi Berhasil',
+      body: 'Pembayaran di SHELL SUDIRMAN sebesar Rp 250.000 telah berhasil.',
+    });
+    expect(shell.isTransaction).toBe(true);
+    expect(shell.categoryHint).toBe('Transportasi');
+  });
+
+  it('automatically detects warung makan, warteg, and burjo notifications as Makan & Minum', () => {
+    const warteg = parseBankEmail({
+      from: 'GoPay <no-reply@gojek.com>',
+      subject: 'Pembayaran QRIS Berhasil',
+      body: `
+        Transaksi pembayaran QRIS berhasil.
+        Merchant: WARTEG KHARISMA BAHARI
+        Nominal: Rp 24.000
+        Terima kasih telah menggunakan Gojek / GoPay.
+      `,
+    });
+    expect(warteg.isTransaction).toBe(true);
+    expect(warteg.categoryHint).toBe('Makan & Minum');
+
+    const burjo = parseBankEmail({
+      from: 'BCA <bca@bca.co.id>',
+      subject: 'Notifikasi Pembayaran QRIS',
+      body: 'Pembayaran QRIS di BURJO BORNEO sebesar Rp 18.000 berhasil diproses.',
+    });
+    expect(burjo.isTransaction).toBe(true);
+    expect(burjo.categoryHint).toBe('Makan & Minum');
+
+    const warung = parseBankEmail({
+      from: 'BRI <noreply@bri.co.id>',
+      subject: 'Transaksi BRImo Berhasil',
+      body: 'Pembayaran di WARUNG MAKAN BU SITI senilai Rp 32.000 telah berhasil.',
+    });
+    expect(warung.isTransaction).toBe(true);
+    expect(warung.categoryHint).toBe('Makan & Minum');
   });
 });

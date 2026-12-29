@@ -24,6 +24,9 @@ describe('EmailSyncService', () => {
     category: {
       findMany: vi.fn(),
     },
+    transaction: {
+      findFirst: vi.fn().mockResolvedValue(null),
+    },
   };
 
   const transactionsMock = {
@@ -43,8 +46,9 @@ describe('EmailSyncService', () => {
       { id: 'acc-bca', name: 'Tabungan BCA', institutionName: 'BCA', type: 'BANK', currency: 'IDR' },
     ]);
     prismaMock.category.findMany.mockResolvedValue([
-      { id: 'cat-food', name: 'Makanan & Minuman', type: 'EXPENSE' },
-      { id: 'cat-other', name: 'Lainnya', type: 'EXPENSE' },
+      { id: 'cat-food', name: 'Makan & Minum', type: 'EXPENSE' },
+      { id: 'cat-transport', name: 'Transportasi', type: 'EXPENSE' },
+      { id: 'cat-other', name: 'Pengeluaran Lainnya', type: 'EXPENSE' },
     ]);
     prismaMock.emailParsedTransaction.findFirst.mockResolvedValue(null);
     prismaMock.emailParsedTransaction.create.mockImplementation(

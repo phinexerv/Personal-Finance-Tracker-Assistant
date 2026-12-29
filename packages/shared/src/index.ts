@@ -6,4 +6,5 @@ export * from './tokens/design-tokens';
 export * from './types/api';
 export * from './utils/money';
 export * from './utils/travel-budget';
+export * from './utils/merchant-categorizer';
 export * from './utils/bank-email-parser';

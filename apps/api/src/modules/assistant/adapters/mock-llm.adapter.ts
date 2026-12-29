@@ -1,3 +1,4 @@
+import { categorizeIndonesianMerchant } from '@fintrack/shared';
 import type {
   LlmChatMessage,
   LlmCompletionResult,
@@ -64,16 +65,41 @@ export class MockLlmAdapter implements LlmProviderAdapter {
       );
     }
 
-    // 1. Input transaksi natural: "tadi makan siang 35 ribu pakai gopay" / "terima gaji 8 juta ke bca"
+    // 1. Input transaksi natural: "tadi makan siang 35 ribu pakai gopay" / "habis isi bensin spbu 100rb" / "warteg 20rb"
     const extractedAmount = parseIndonesianNaturalAmount(userText);
     const looksLikeNewTransaction =
       Boolean(extractedAmount) &&
-      /\b(beli|makan|bayar|jajan|kopi|ongkir|bensin|parkir|belanja|ngopi|grab|gojek|terima|gaji|dapat|pemasukan|transfer|catat)\b/.test(
+      /\b(beli|makan|bayar|jajan|kopi|ongkir|bensin|spbu|pertamina|shell|warteg|warung|burjo|warmindo|warkop|parkir|belanja|ngopi|grab|gojek|terima|gaji|dapat|pemasukan|transfer|catat)\b/.test(
         lower,
       ) &&
       !/\b(berapa|banding|total|ringkasan|anggaran|budget|target|goal|50\/30\/20|rencana)\b/.test(
         lower,
       );
+
+    // 1b. Pertanyaan klasifikasi merchant: "warteg / burjo / spbu masuk kategori apa?"
+    const asksMerchantCategory =
+      !looksLikeNewTransaction &&
+      /\b(kategori|kategorikan|masuk\s*kategori|jenis\s*pengeluaran)\b/.test(lower) &&
+      !/\b(anggaran|budget|semua\s*kategori)\b/.test(lower);
+
+    if (asksMerchantCategory) {
+      return this.wrapToolCalls(
+        [
+          {
+            id: 'mock_call_classify_1',
+            name: 'classifyMerchant',
+            arguments: {
+              merchant: this.extractMerchant(userText),
+              context: userText,
+              type: /\b(gaji|pemasukan|bonus|thr|cashback|refund)\b/.test(lower)
+                ? 'INCOME'
+                : 'EXPENSE',
+            },
+          },
+        ],
+        userText,
+      );
+    }
 
     if (looksLikeNewTransaction && extractedAmount) {
       const isIncome = /\b(gaji|terima|dapat|pemasukan|bonus|freelance|honor)\b/.test(lower);
@@ -227,6 +253,9 @@ export class MockLlmAdapter implements LlmProviderAdapter {
       if (toolName === 'getUpcomingBills' && typeof data.summaryText === 'string') {
         return this.wrapText(data.summaryText, userText);
       }
+      if (toolName === 'classifyMerchant' && typeof data.summaryText === 'string') {
+        return this.wrapText(data.summaryText, userText);
+      }
       if (toolName === 'get503020Plan' && typeof data.summaryText === 'string') {
         return this.wrapText(
           `${data.summaryText}\n\n*Catatan: Ini merupakan edukasi perencanaan keuangan umum, bukan nasihat investasi, hukum, atau pajak profesional.*`,
@@ -248,18 +277,11 @@ export class MockLlmAdapter implements LlmProviderAdapter {
   }
 
   private detectCategoryHint(lower: string, isIncome: boolean): string {
-    if (isIncome) {
-      if (/freelance|proyek/.test(lower)) return 'Freelance & Proyek';
-      if (/bonus|thr/.test(lower)) return 'Bonus & THR';
-      return 'Gaji';
-    }
-    if (/makan|minum|kopi|ngopi|sarapan|siang|malam|warteg|bakso|nasi/.test(lower)) return 'Makan & Minum';
-    if (/grab|gojek|bensin|parkir|tol|kereta|mrt|ojek|transport/.test(lower)) return 'Transportasi';
-    if (/listrik|air|internet|wifi|pulsa|token|tagihan/.test(lower)) return 'Tagihan & Utilitas';
-    if (/netflix|spotify|nonton|bioskop|game|hiburan/.test(lower)) return 'Hiburan & Langganan';
-    if (/dokter|obat|apotek|rs|kesehatan/.test(lower)) return 'Kesehatan';
-    if (/belanja|indomaret|alfamart|supermarket|tokopedia|shopee/.test(lower)) return 'Belanja Kebutuhan';
-    return 'Pengeluaran Lainnya';
+    return categorizeIndonesianMerchant({
+      merchant: lower,
+      text: lower,
+      type: isIncome ? 'INCOME' : 'EXPENSE',
+    }).categoryName;
   }
 
   private extractMerchant(text: string): string {

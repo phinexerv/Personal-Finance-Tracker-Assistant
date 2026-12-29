@@ -3,6 +3,7 @@ import { Prisma } from '@fintrack/db';
 import Decimal from 'decimal.js';
 import {
   calculate503020Plan,
+  categorizeIndonesianMerchant,
   formatCurrency,
   toFixedMoneyString,
 } from '@fintrack/shared';
@@ -100,6 +101,20 @@ export class AssistantToolsService {
         },
       },
       {
+        name: 'classifyMerchant',
+        description:
+          'Skill pembaca & pengkategorian merchant/notifikasi transaksi Indonesia (SPBU, warung makan, warteg, burjo, warmindo, kafe, apotek, PLN, minimarket, dll) ke kategori milik pengguna.',
+        parameters: {
+          type: 'object',
+          properties: {
+            merchant: { type: 'string', description: 'Nama merchant atau tempat transaksi' },
+            context: { type: 'string', description: 'Teks notifikasi atau keterangan tambahan (opsional)' },
+            type: { type: 'string', enum: ['INCOME', 'EXPENSE'] },
+          },
+          required: ['merchant'],
+        },
+      },
+      {
         name: 'proposeCreateTransaction',
         description:
           'Usulkan pembuatan transaksi baru (wajib konfirmasi pengguna sebelum tersimpan ke database).',
@@ -171,6 +186,8 @@ export class AssistantToolsService {
         return { data: await this.handleGetUpcomingBills(userId) };
       case 'get503020Plan':
         return { data: this.handle503020Plan(args) };
+      case 'classifyMerchant':
+        return { data: await this.handleClassifyMerchant(userId, args) };
       case 'proposeCreateTransaction':
         return this.handleProposeCreateTransaction(userId, conversationId, args, 'AI_CHAT');
       case 'proposeCreateBudget':
@@ -578,18 +595,29 @@ export class AssistantToolsService {
       where: { userId, type, deletedAt: null },
       orderBy: { sortOrder: 'asc' },
     });
-    const matchedCategory =
-      (categoryHint
-        ? categories.find((c) => c.name.toLowerCase().includes(categoryHint.toLowerCase()))
-        : undefined) ?? categories[0];
+
+    const rawMerchant = args.merchant ? String(args.merchant) : '';
+    const rawNote = args.note ? String(args.note) : '';
+    let matchedCategory = categoryHint
+      ? categories.find((c) => c.name.toLowerCase().includes(categoryHint.toLowerCase()))
+      : undefined;
+
+    if (!matchedCategory) {
+      const classified = await this.resolveMerchantCategory(userId, categories, {
+        merchant: rawMerchant,
+        context: rawNote,
+        type,
+      });
+      matchedCategory = classified.category ?? categories[0];
+    }
 
     if (!matchedCategory) {
       return { data: { error: `Belum ada kategori ${type} yang tersedia.` } };
     }
 
     const dateStr = args.date ? String(args.date) : new Date().toISOString().slice(0, 10);
-    const merchant = args.merchant ? String(args.merchant) : matchedCategory.name;
-    const note = args.note ? String(args.note) : undefined;
+    const merchant = rawMerchant || matchedCategory.name;
+    const note = rawNote || undefined;
 
     const payload = {
       type,
@@ -730,6 +758,116 @@ export class AssistantToolsService {
         payload,
         expiresAt: pending.expiresAt,
       },
+    };
+  }
+
+  /**
+   * Skill agen: membaca nama merchant / notifikasi lalu mengkategorikannya
+   * menggunakan riwayat edit pengguna + skill klasifikasi merchant Indonesia.
+   */
+  private async handleClassifyMerchant(userId: string, args: Record<string, unknown>) {
+    const merchant = String(args.merchant ?? '').trim();
+    const context = args.context ? String(args.context).trim() : '';
+    const type: 'INCOME' | 'EXPENSE' = args.type === 'INCOME' ? 'INCOME' : 'EXPENSE';
+
+    const categories = await this.prisma.category.findMany({
+      where: { userId, type, deletedAt: null },
+      orderBy: { sortOrder: 'asc' },
+    });
+
+    const resolved = await this.resolveMerchantCategory(userId, categories, {
+      merchant,
+      context,
+      type,
+    });
+
+    const categoryName = resolved.category?.name ?? resolved.skillResult.categoryName;
+    const sourceLabel =
+      resolved.source === 'USER_HISTORY'
+        ? 'riwayat kategori yang pernah Anda pilih sebelumnya'
+        : resolved.skillResult.reason;
+
+    return {
+      merchant: merchant || context,
+      type,
+      categoryId: resolved.category?.id ?? null,
+      categoryName,
+      confidence: resolved.confidence,
+      source: resolved.source,
+      reason: sourceLabel,
+      summaryText: `Merchant **${merchant || context || 'tersebut'}** cocok masuk ke kategori **${categoryName}** (${sourceLabel}).`,
+    };
+  }
+
+  private async resolveMerchantCategory<T extends { id: string; name: string }>(
+    userId: string,
+    categories: T[],
+    input: { merchant: string; context?: string; type: 'INCOME' | 'EXPENSE' },
+  ): Promise<{
+    category: T | undefined;
+    source: 'USER_HISTORY' | 'MERCHANT_SKILL' | 'DEFAULT';
+    confidence: number;
+    skillResult: ReturnType<typeof categorizeIndonesianMerchant>;
+  }> {
+    const skillResult = categorizeIndonesianMerchant({
+      merchant: input.merchant,
+      text: input.context,
+      type: input.type,
+    });
+
+    // 1. Cek riwayat kategori transaksi yang pernah diedit/simpan user untuk merchant yang sama
+    const cleaned = input.merchant.trim();
+    if (cleaned.length >= 3 && this.prisma.transaction?.findFirst) {
+      try {
+        const learned = await this.prisma.transaction.findFirst({
+          where: {
+            userId,
+            deletedAt: null,
+            type: input.type,
+            categoryId: { not: null },
+            merchant: { equals: cleaned, mode: 'insensitive' },
+          },
+          orderBy: { updatedAt: 'desc' },
+          select: { categoryId: true },
+        });
+        if (learned?.categoryId) {
+          const hit = categories.find((c) => c.id === learned.categoryId);
+          if (hit) {
+            return { category: hit, source: 'USER_HISTORY', confidence: 98, skillResult };
+          }
+        }
+      } catch {
+        // Fallback ke skill deterministik
+      }
+    }
+
+    // 2. Cocokkan hasil skill ke kategori milik pengguna
+    const hintLower = skillResult.categoryName.toLowerCase();
+    const matched =
+      categories.find((c) => c.name.toLowerCase() === hintLower) ??
+      categories.find(
+        (c) => c.name.toLowerCase().includes(hintLower) || hintLower.includes(c.name.toLowerCase()),
+      ) ??
+      categories.find((c) => {
+        const tokens = hintLower.split(/[\s&/]+/).filter((t) => t.length >= 3);
+        const catLower = c.name.toLowerCase();
+        return tokens.some((t) => catLower.includes(t));
+      });
+
+    if (matched) {
+      return {
+        category: matched,
+        source: skillResult.matchedKeyword ? 'MERCHANT_SKILL' : 'DEFAULT',
+        confidence: skillResult.confidence,
+        skillResult,
+      };
+    }
+
+    return {
+      category: categories.find((c) => /lain/i.test(c.name)) ?? categories[0],
+      source: 'DEFAULT',
+      confidence: 45,
+      skillResult,
     };
   }
 }

@@ -31,6 +31,7 @@ import type {
   UpdateAccountInput,
   UpdateEmailAccountInput,
   UpdateSettingsInput,
+  UpdateTransactionInput,
   UpdateTravelExpenseInput,
   UpdateTravelItineraryItemInput,
   UpdateTravelTripInput,
@@ -491,6 +492,13 @@ export class FinTrackApiClient {
   createTransaction(input: CreateTransactionInput) {
     return this.request<Record<string, unknown>>('/transactions', {
       method: 'POST',
+      body: JSON.stringify(input),
+    }).then((r) => r.data);
+  }
+
+  updateTransaction(id: string, input: UpdateTransactionInput) {
+    return this.request<Record<string, unknown>>(`/transactions/${id}`, {
+      method: 'PATCH',
       body: JSON.stringify(input),
     }).then((r) => r.data);
   }

@@ -767,11 +767,14 @@ export class EmailSyncService {
       parsed.detectedBank,
       null,
     );
-    const suggestedCategoryId = this.matchCategory(
-      categories,
-      parsed.categoryHint,
+    const learnedCategoryId = await this.findLearnedCategoryForMerchant(
+      userId,
+      parsed.merchant,
       parsed.type,
     );
+    const suggestedCategoryId =
+      learnedCategoryId ??
+      this.matchCategory(categories, parsed.categoryHint, parsed.type);
 
     const created = await this.prisma.emailParsedTransaction.create({
       data: {
@@ -1032,11 +1035,14 @@ export class EmailSyncService {
       parsed.detectedBank,
       params.defaultAccountId,
     );
-    const suggestedCategoryId = this.matchCategory(
-      params.categories,
-      parsed.categoryHint,
+    const learnedCategoryId = await this.findLearnedCategoryForMerchant(
+      params.userId,
+      parsed.merchant,
       parsed.type,
     );
+    const suggestedCategoryId =
+      learnedCategoryId ??
+      this.matchCategory(params.categories, parsed.categoryHint, parsed.type);
 
     const saved = await this.prisma.emailParsedTransaction.create({
       data: {
@@ -1109,6 +1115,36 @@ export class EmailSyncService {
     return wallets[0]?.id ?? null;
   }
 
+  /**
+   * Belajar dari riwayat kategori transaksi yang pernah diedit user untuk merchant yang sama.
+   */
+  private async findLearnedCategoryForMerchant(
+    userId: string,
+    merchant: string,
+    type: 'INCOME' | 'EXPENSE',
+  ): Promise<string | null> {
+    const cleaned = merchant.trim();
+    if (cleaned.length < 3 || /^transaksi\s|^pemasukan\s/i.test(cleaned)) {
+      return null;
+    }
+    try {
+      const recent = await this.prisma.transaction.findFirst({
+        where: {
+          userId,
+          deletedAt: null,
+          type,
+          categoryId: { not: null },
+          merchant: { equals: cleaned, mode: 'insensitive' },
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { categoryId: true },
+      });
+      return recent?.categoryId ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   private matchCategory(
     categories: Array<{ id: string; name: string; type: string }>,
     hint: string,
@@ -1116,10 +1152,15 @@ export class EmailSyncService {
   ): string | null {
     const sameType = categories.filter((c) => c.type === type);
     const hintLower = hint.toLowerCase();
-    const exact = sameType.find((c) => c.name.toLowerCase().includes(hintLower));
+    const exact = sameType.find((c) => c.name.toLowerCase() === hintLower);
     if (exact) return exact.id;
+    const includesMatch = sameType.find(
+      (c) =>
+        c.name.toLowerCase().includes(hintLower) || hintLower.includes(c.name.toLowerCase()),
+    );
+    if (includesMatch) return includesMatch.id;
     const partial = sameType.find((c) =>
-      hintLower.split(/\s+/).some((w) => w.length >= 3 && c.name.toLowerCase().includes(w)),
+      hintLower.split(/[\s&]+/).some((w) => w.length >= 3 && c.name.toLowerCase().includes(w)),
     );
     return partial?.id ?? sameType[0]?.id ?? null;
   }

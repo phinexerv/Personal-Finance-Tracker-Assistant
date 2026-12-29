@@ -1,4 +1,5 @@
 import { toFixedMoneyString } from './money';
+import { categorizeIndonesianMerchant } from './merchant-categorizer';
 
 export interface BankEmailSignature {
   institutionId: string;
@@ -491,32 +492,7 @@ function extractAccountMask(text: string): string | null {
 }
 
 function inferCategoryHint(merchant: string, body: string, type: 'INCOME' | 'EXPENSE'): string {
-  const txt = `${merchant} ${body}`.toLowerCase();
-  if (type === 'INCOME') {
-    if (/gaji|payroll|salary|tunjangan/.test(txt)) return 'Gaji';
-    if (/cashback|reward|bunga|dividen|investasi/.test(txt)) return 'Investasi';
-    if (/bonus|komisi|insentif/.test(txt)) return 'Bonus';
-    return 'Pemasukan Lainnya';
-  }
-  if (/kopi|coffee|starbucks|kenangan|fore|resto|cafe|kafe|makan|food|gofood|grabfood|shopeefood|warung|bakmi|sushi|ramen|mcd|kfc|hokben|indomaret|alfamart/.test(txt)) {
-    return 'Makanan & Minuman';
-  }
-  if (/grab|gojek|bluebird|kai|kereta|mrt|transjakarta|bensin|pertamina|shell|parkir|tol|tiket|garuda|airasia|traveloka|tiket\.com/.test(txt)) {
-    return 'Transportasi';
-  }
-  if (/pln|listrik|pdam|indihome|telkomsel|xl|indosat|byu|biznet|firstmedia|bpjs|internet|pulsa|tagihan/.test(txt)) {
-    return 'Tagihan & Utilitas';
-  }
-  if (/tokopedia|shopee|blibli|lazada|uniqlo|zara|mall|belanja|supermarket|superindo|hypermart/.test(txt)) {
-    return 'Belanja';
-  }
-  if (/netflix|spotify|youtube|bioskop|xxi|cgv|steam|playstation|apple\.com|google\s*play/.test(txt)) {
-    return 'Hiburan';
-  }
-  if (/apotek|kimia\s*farma|halodoc|rumah\s*sakit|klinik|dokter/.test(txt)) {
-    return 'Kesehatan';
-  }
-  return 'Lainnya';
+  return categorizeIndonesianMerchant({ merchant, text: body, type }).categoryName;
 }
 
 /**
