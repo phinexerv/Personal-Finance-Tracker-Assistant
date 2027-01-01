@@ -1,16 +1,25 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import type { AuthTokens } from '@fintrack/api-client';
 import { apiClient } from '@/lib/api';
 
 declare global {
   interface Window {
+    FinanceFleurNative?: {
+      openExternalAuth?: (url: string) => void;
+    };
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+    };
     google?: {
       accounts?: {
         id?: {
           initialize: (cfg: {
             client_id: string;
             callback: (resp: { credential?: string }) => void;
+            auto_select?: boolean;
+            cancel_on_tap_outside?: boolean;
             use_fedcm_for_prompt?: boolean;
           }) => void;
           prompt: () => void;
@@ -123,10 +132,12 @@ export function SocialLoginButtons({
   onAuthSuccess,
   onNotify,
   disabled,
+  nativeBridgeMode = false,
 }: {
-  onAuthSuccess: (user: Record<string, unknown>) => void;
+  onAuthSuccess: (user: Record<string, unknown>, tokens?: AuthTokens) => void;
   onNotify: (msg: string, variant: 'success' | 'error' | 'info') => void;
   disabled?: boolean;
+  nativeBridgeMode?: boolean;
 }) {
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const onAuthSuccessRef = useRef(onAuthSuccess);
@@ -136,10 +147,18 @@ export function SocialLoginButtons({
 
   const [busyProvider, setBusyProvider] = useState<'google' | 'facebook' | null>(null);
   const [googleRendered, setGoogleRendered] = useState(false);
+  const [isNativeAndroidApp, setIsNativeAndroidApp] = useState(false);
   const fbReadyRef = useRef(false);
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
   const facebookAppId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID ?? '';
+
+  useEffect(() => {
+    const isNative = Boolean(
+      window.FinanceFleurNative?.openExternalAuth || window.Capacitor?.isNativePlatform?.(),
+    );
+    setIsNativeAndroidApp(isNative);
+  }, []);
 
   // Preload & initialize Facebook SDK so FB.login() runs synchronously on click (avoids popup blockers)
   useEffect(() => {
@@ -164,11 +183,19 @@ export function SocialLoginButtons({
     };
   }, [facebookAppId]);
 
-  // Render official Google Identity Services button as a transparent click-overlay
-  // over our custom pill button so Google & Facebook share identical typography and UI
-  // while keeping reliable popup OAuth across Brave, Safari, Chrome, Edge, and mobile.
+  // Render official Google Identity Services button so Chrome/Android Chrome displays
+  // all Google accounts signed in on the user's device. Inside Capacitor Android WebView,
+  // we bypass WebView GIS and open Chrome Custom Tabs instead.
   useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return;
+    if (
+      !googleClientId ||
+      !googleBtnRef.current ||
+      isNativeAndroidApp ||
+      window.FinanceFleurNative?.openExternalAuth ||
+      window.Capacitor?.isNativePlatform?.()
+    ) {
+      return;
+    }
     let active = true;
 
     loadScriptOnce('https://accounts.google.com/gsi/client', 'google-gsi-sdk')
@@ -177,13 +204,16 @@ export function SocialLoginButtons({
 
         window.google.accounts.id.initialize({
           client_id: googleClientId,
-          use_fedcm_for_prompt: false,
+          auto_select: false,
+          cancel_on_tap_outside: false,
+          use_fedcm_for_prompt: true,
           callback: async (resp) => {
             if (!resp.credential) return;
             setBusyProvider('google');
             try {
-              const res = await apiClient.googleLogin(resp.credential, 'Web Google');
-              onAuthSuccessRef.current(res.user);
+              const deviceLabel = nativeBridgeMode ? 'Android App Google' : 'Web Google';
+              const res = await apiClient.googleLogin(resp.credential, deviceLabel);
+              onAuthSuccessRef.current(res.user, res.tokens);
             } catch (err) {
               onNotifyRef.current(
                 err instanceof Error ? err.message : 'Login Google gagal',
@@ -207,13 +237,20 @@ export function SocialLoginButtons({
           width: btnWidth,
         });
         setGoogleRendered(true);
+
+        // Tampilkan pemilih akun Google di perangkat secara otomatis saat membuka login
+        try {
+          window.google.accounts.id.prompt();
+        } catch {
+          // Abaikan jika browser memblokir One Tap prompt otomatis
+        }
       })
       .catch(() => undefined);
 
     return () => {
       active = false;
     };
-  }, [googleClientId]);
+  }, [googleClientId, isNativeAndroidApp, nativeBridgeMode]);
 
   async function handleGoogleFallbackClick() {
     if (!googleClientId) {
@@ -223,6 +260,18 @@ export function SocialLoginButtons({
       );
       return;
     }
+
+    // Di dalam APK Android (WebView), buka Chrome Custom Tabs agar daftar akun Google di HP tampil
+    if (isNativeAndroidApp) {
+      const bridgeUrl = `${window.location.origin}/login?native_google=1`;
+      if (window.FinanceFleurNative?.openExternalAuth) {
+        window.FinanceFleurNative.openExternalAuth(bridgeUrl);
+      } else {
+        window.open(bridgeUrl, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+
     if (window.google?.accounts?.id) {
       window.google.accounts.id.prompt();
     }
@@ -329,14 +378,18 @@ export function SocialLoginButtons({
             <span>{busyProvider === 'google' ? 'Memproses...' : 'Lanjutkan dengan Google'}</span>
           </button>
 
-          {googleClientId && (
+          {googleClientId && !isNativeAndroidApp && (
             <div
               ref={googleBtnRef}
               aria-label="Lanjutkan dengan Google"
-              className={`absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-full opacity-[0.001] cursor-pointer scale-x-[1.15] scale-y-[1.2] ${
-                disabled || busyProvider !== null || !googleRendered
-                  ? 'pointer-events-none'
-                  : 'pointer-events-auto'
+              className={`absolute inset-0 z-10 flex items-center justify-center overflow-hidden rounded-full cursor-pointer ${
+                nativeBridgeMode
+                  ? 'opacity-100 pointer-events-auto'
+                  : `opacity-[0.001] scale-x-[1.15] scale-y-[1.2] ${
+                      disabled || busyProvider !== null || !googleRendered
+                        ? 'pointer-events-none'
+                        : 'pointer-events-auto'
+                    }`
               }`}
             />
           )}

@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fingerprint, Moon, Sun } from 'lucide-react';
-import { apiClient, hasStoredSession } from '@/lib/api';
+import type { AuthTokens } from '@fintrack/api-client';
+import { apiClient, hasStoredSession, saveWebTokens } from '@/lib/api';
 import {
   clearClientCache,
   extractUserProfile,
@@ -32,9 +33,40 @@ export default function LoginPage() {
   const [biometricSupported, setBiometricSupported] = useState(false);
   const [biometricHintEmail, setBiometricHintEmail] = useState<string | null>(null);
   const [biometricLoading, setBiometricLoading] = useState(false);
+  const [nativeGoogleBridge, setNativeGoogleBridge] = useState(false);
 
   useEffect(() => {
-    if (hasStoredSession()) {
+    const params = new URLSearchParams(window.location.search);
+    const isBridge = params.get('native_google') === '1';
+    setNativeGoogleBridge(isBridge);
+
+    // Terima token hasil login Google dari Chrome Custom Tabs kembali ke APK Android
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (rawHash.includes('native_callback=1')) {
+      const hashParams = new URLSearchParams(rawHash);
+      const accessToken = hashParams.get('access_token');
+      const refreshToken = hashParams.get('refresh_token');
+      window.history.replaceState(null, '', '/login');
+      if (accessToken && refreshToken) {
+        clearClientCache();
+        saveWebTokens({ accessToken, refreshToken });
+        apiClient
+          .getMe()
+          .then((userObj) => {
+            const parsed = extractUserProfile(userObj);
+            if (parsed) updateProfile(parsed);
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
+            toast('Berhasil masuk dengan akun Google!', 'success');
+            router.replace('/dashboard');
+          });
+        return;
+      }
+    }
+
+    if (!isBridge && hasStoredSession()) {
       apiClient
         .ensureSession()
         .then((ok) => {
@@ -51,9 +83,19 @@ export default function LoginPage() {
       setEmail(hint.email);
     }
     void isPlatformBiometricAvailable().then(setBiometricSupported);
-  }, [router]);
+  }, [router, toast, updateProfile]);
 
-  function finishLogin(userObj: Record<string, unknown>) {
+  function finishLogin(userObj: Record<string, unknown>, tokens?: AuthTokens) {
+    // Jika halaman ini dibuka dari APK Android via Chrome Custom Tabs, kembalikan token ke APK
+    if (nativeGoogleBridge && tokens?.accessToken && tokens?.refreshToken) {
+      const callbackUrl =
+        `id.financefleur.app://auth-callback#native_callback=1` +
+        `&access_token=${encodeURIComponent(tokens.accessToken)}` +
+        `&refresh_token=${encodeURIComponent(tokens.refreshToken)}`;
+      window.location.replace(callbackUrl);
+      return;
+    }
+
     const parsed = extractUserProfile(userObj);
     if (parsed) updateProfile(parsed);
     void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
@@ -218,8 +260,15 @@ export default function LoginPage() {
         )}
 
         {/* Google & Facebook Social Login */}
+        {nativeGoogleBridge && (
+          <div className="rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-center text-xs font-medium text-[var(--text-primary)]">
+            Pilih akun Google yang tersimpan di HP Anda di bawah ini untuk langsung masuk ke
+            aplikasi Finance Fleur.
+          </div>
+        )}
         <SocialLoginButtons
           disabled={loading || biometricLoading}
+          nativeBridgeMode={nativeGoogleBridge}
           onAuthSuccess={finishLogin}
           onNotify={toast}
         />

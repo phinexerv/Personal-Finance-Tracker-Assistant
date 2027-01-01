@@ -116,3 +116,7 @@ export function hasStoredSession(): boolean {
   const tokens = getWebTokensSync();
   return Boolean(tokens?.accessToken || tokens?.refreshToken);
 }
+
+export function saveWebTokens(tokens: AuthTokens): void {
+  webTokenStorage.setTokens(tokens);
+}
