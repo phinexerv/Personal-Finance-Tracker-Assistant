@@ -1,0 +1,126 @@
+name: Build Android APK (Finance Fleur)
+
+on:
+  workflow_dispatch:
+    inputs:
+      web_url:
+        description: 'URL produksi Web Finance Fleur yang dimuat di dalam APK'
+        required: false
+        default: 'https://personal-finance-tracker-assistant.vercel.app'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/android/**'
+      - 'apps/web/capacitor.config.ts'
+      - 'apps/web/capacitor-shell/**'
+      - '.github/workflows/build-android-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Signed Finance-Fleur.apk & .aab
+    runs-on: ubuntu-latest
+    env:
+      CAPACITOR_SERVER_URL: ${{ inputs.web_url || 'https://personal-finance-tracker-assistant.vercel.app' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Sync Capacitor Android assets & config
+        run: pnpm --filter @fintrack/web exec cap sync android
+
+      - name: Prepare Android release signing keystore
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SECRET_KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/finance-fleur-release.keystore"
+          if [ -n "$SECRET_KEYSTORE_B64" ]; then
+            echo "$SECRET_KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=$SECRET_KS_PASS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_PATH" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias financefleur \
+              -storepass financefleur2027 \
+              -keypass financefleur2027 \
+              -dname "CN=Finance Fleur, OU=Mobile, O=Finance Fleur, L=Jakarta, ST=DKI Jakarta, C=ID"
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "ANDROID_KEYSTORE_PASSWORD=financefleur2027" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_ALIAS=financefleur" >> "$GITHUB_ENV"
+            echo "ANDROID_KEY_PASSWORD=financefleur2027" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed Release APK & Play Store AAB
+        working-directory: apps/web/android
+        run: |
+          sed -i 's/\r$//' ./gradlew
+          chmod +x ./gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+      - name: Collect APK & AAB outputs
+        run: |
+          cp apps/web/android/app/build/outputs/apk/release/app-release.apk Finance-Fleur.apk
+          cp apps/web/android/app/build/outputs/bundle/release/app-release.aab Finance-Fleur.aab
+          ls -lh Finance-Fleur.apk Finance-Fleur.aab
+
+      - name: Upload APK & AAB to Workflow Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Finance-Fleur-Android
+          path: |
+            Finance-Fleur.apk
+            Finance-Fleur.aab
+          retention-days: 90
+
+      - name: Publish ready-to-install APK to GitHub Releases
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: mobile-latest
+          name: Finance Fleur Android (APK Siap Install)
+          body: |
+            ### Aplikasi Android Finance Fleur (Opsi 2 — Capacitor Live Web App)
+            - **Unduh & Install di Android:** Klik **`Finance-Fleur.apk`** di bawah untuk langsung mengunduh dan memasang aplikasi di HP Android Anda.
+            - **Upload ke Google Play Store:** Gunakan file **`Finance-Fleur.aab`** (Android App Bundle).
+            - **Auto-Update UI:** Seluruh pembaruan fitur website di Vercel otomatis tampil di dalam aplikasi tanpa perlu install ulang `.apk`.
+          files: |
+            Finance-Fleur.apk
+            Finance-Fleur.aab
+          prerelease: false
+          make_latest: true

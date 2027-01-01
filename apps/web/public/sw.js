@@ -1,5 +1,5 @@
-const CACHE_NAME = 'finance-fleur-static-v1';
-const STATIC_ASSETS = ['/manifest.json', '/icon-192.png', '/logo-mark.png', '/logo.png'];
+const CACHE_NAME = 'finance-fleur-static-v2';
+const STATIC_ASSETS = ['/manifest.json', '/offline.html', '/icon-192.png', '/logo-mark.png', '/logo.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

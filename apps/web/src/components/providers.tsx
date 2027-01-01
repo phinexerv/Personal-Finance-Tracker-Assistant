@@ -69,8 +69,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       setProfileState(cached);
     }
 
-    // Detect standalone PWA install state & iOS device
+    // Detect standalone PWA / Capacitor APK install state & iOS device
+    const isCapacitorNative = Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.(),
+    );
     const standalone =
+      isCapacitorNative ||
       window.matchMedia('(display-mode: standalone)').matches ||
       Boolean((window.navigator as unknown as { standalone?: boolean }).standalone);
     setIsAppInstalled(standalone);
