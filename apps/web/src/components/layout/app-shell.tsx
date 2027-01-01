@@ -128,18 +128,49 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       router.replace('/login');
       return;
     }
+
+    let active = true;
+    const keepSessionAlive = () => {
+      if (!hasStoredSession()) return;
+      apiClient
+        .ensureSession()
+        .then((ok) => {
+          if (!active) return;
+          if (!ok) {
+            router.replace('/login');
+          }
+        })
+        .catch(() => undefined);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        keepSessionAlive();
+      }
+    };
+
+    keepSessionAlive();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('focus', keepSessionAlive);
+
     // On /dashboard, profile is returned inside /reports/dashboard in a single request,
     // avoiding a duplicate cold-start round-trip. Fetch getMe only when needed.
-    if (profile && refreshTick === 0) return;
-    if (!profile && pathname === '/dashboard') return;
+    if ((!profile && pathname !== '/dashboard') || refreshTick > 0) {
+      apiClient
+        .getMe()
+        .then((res) => {
+          if (!active) return;
+          const parsed = extractUserProfile(res);
+          if (parsed) updateProfile(parsed);
+        })
+        .catch(() => undefined);
+    }
 
-    apiClient
-      .getMe()
-      .then((res) => {
-        const parsed = extractUserProfile(res);
-        if (parsed) updateProfile(parsed);
-      })
-      .catch(() => undefined);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('focus', keepSessionAlive);
+    };
   }, [router, refreshTick, pathname]);
 
   // Otomatis baca email pemasukan & pengeluaran dari akun yang sedang login (ringan & ter-throttle)

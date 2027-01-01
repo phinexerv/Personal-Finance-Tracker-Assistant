@@ -210,10 +210,49 @@ export interface FinTrackClientConfig {
   onUnauthorized?: () => void;
 }
 
+function decodeBase64ToUtf8(paddedBase64: string): string | null {
+  if (typeof globalThis.atob === 'function') {
+    return globalThis.atob(paddedBase64);
+  }
+  const nodeBuf = (
+    globalThis as unknown as {
+      Buffer?: { from(input: string, encoding: string): { toString(enc: string): string } };
+    }
+  ).Buffer;
+  if (nodeBuf) {
+    return nodeBuf.from(paddedBase64, 'base64').toString('utf8');
+  }
+  return null;
+}
+
+function decodeJwtExpMs(token: string): number | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const jsonStr = decodeBase64ToUtf8(padded);
+    if (!jsonStr) return null;
+    const payload = JSON.parse(jsonStr) as { exp?: unknown };
+    return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function isAccessTokenExpiringSoon(token: string, bufferMs = 120_000): boolean {
+  const expMs = decodeJwtExpMs(token);
+  if (expMs === null) return false;
+  return Date.now() >= expMs - bufferMs;
+}
+
+type RefreshOutcome = 'refreshed' | 'invalid' | 'transient_error';
+
 export class FinTrackApiClient {
   private readonly baseUrl: string;
   private readonly storage: TokenStorage;
   private readonly onUnauthorized?: () => void;
+  private refreshInFlight: Promise<RefreshOutcome> | null = null;
 
   constructor(config: FinTrackClientConfig) {
     this.baseUrl = config.baseUrl.replace(/\/$/, '');
@@ -221,29 +260,90 @@ export class FinTrackApiClient {
     this.onUnauthorized = config.onUnauthorized;
   }
 
+  /**
+   * Pastikan sesi tetap aktif (proactively refresh access token jika sudah/hampir kedaluwarsa).
+   * Mengembalikan true jika sesi masih aktif atau hanya terkendala jaringan sementara,
+   * dan false jika sesi memang tidak ada atau sudah dicabut server.
+   */
+  async ensureSession(): Promise<boolean> {
+    const tokens = await this.storage.getTokens();
+    if (!tokens?.accessToken && !tokens?.refreshToken) {
+      return false;
+    }
+    if (tokens.accessToken && !isAccessTokenExpiringSoon(tokens.accessToken)) {
+      return true;
+    }
+    if (!tokens.refreshToken) {
+      return Boolean(tokens.accessToken && !isAccessTokenExpiringSoon(tokens.accessToken, 0));
+    }
+
+    const outcome = await this.refreshTokensLocked(tokens.refreshToken);
+    if (outcome === 'invalid') {
+      await this.storage.setTokens(null);
+      return false;
+    }
+    return true;
+  }
+
   private async request<T>(
     path: string,
     init: RequestInit = {},
     allowRetry = true,
   ): Promise<{ data: T; meta?: PaginationMeta }> {
-    const tokens = await this.storage.getTokens();
+    let tokens = await this.storage.getTokens();
+
+    // Proactively refresh before hitting 401 when access token is expired/near expiry
+    if (
+      allowRetry &&
+      tokens?.refreshToken &&
+      (!tokens.accessToken || isAccessTokenExpiringSoon(tokens.accessToken))
+    ) {
+      const preOutcome = await this.refreshTokensLocked(tokens.refreshToken);
+      if (preOutcome === 'invalid') {
+        await this.storage.setTokens(null);
+        this.onUnauthorized?.();
+        throw new ApiClientError(
+          401,
+          'SESSION_EXPIRED',
+          'Sesi login telah berakhir, silakan login kembali',
+        );
+      }
+      tokens = await this.storage.getTokens();
+    }
+
+    const usedAccessToken = tokens?.accessToken ?? null;
     const headers = new Headers(init.headers);
     if (!(init.body instanceof FormData) && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    if (tokens?.accessToken) {
-      headers.set('Authorization', `Bearer ${tokens.accessToken}`);
+    if (usedAccessToken) {
+      headers.set('Authorization', `Bearer ${usedAccessToken}`);
     }
 
     const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
 
-    if (res.status === 401 && allowRetry && tokens?.refreshToken) {
-      const refreshed = await this.tryRefresh(tokens.refreshToken);
-      if (refreshed) {
+    if (res.status === 401 && allowRetry) {
+      const latestTokens = await this.storage.getTokens();
+
+      // If another concurrent request/tab already rotated the access token, just retry immediately
+      if (latestTokens?.accessToken && latestTokens.accessToken !== usedAccessToken) {
         return this.request<T>(path, init, false);
       }
-      await this.storage.setTokens(null);
-      this.onUnauthorized?.();
+
+      if (latestTokens?.refreshToken) {
+        const outcome = await this.refreshTokensLocked(latestTokens.refreshToken);
+        if (outcome === 'refreshed') {
+          return this.request<T>(path, init, false);
+        }
+        if (outcome === 'invalid') {
+          await this.storage.setTokens(null);
+          this.onUnauthorized?.();
+        }
+        // On 'transient_error' (offline / 5xx cold-start), keep tokens intact and do not force logout
+      } else if (usedAccessToken) {
+        await this.storage.setTokens(null);
+        this.onUnauthorized?.();
+      }
     }
 
     const json = (await res.json()) as ApiResponse<T, PaginationMeta>;
@@ -255,20 +355,82 @@ export class FinTrackApiClient {
     return { data: json.data, meta: json.meta };
   }
 
-  private async tryRefresh(refreshToken: string): Promise<boolean> {
+  /**
+   * Single-flight + cross-tab locked token rotation.
+   * Mencegah 2 request paralel atau 2 tab mengirim refreshToken lama bersamaan
+   * (yang bisa memicu deteksi token-reuse di server dan memaksa logout).
+   */
+  private refreshTokensLocked(staleRefreshToken: string): Promise<RefreshOutcome> {
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    const exec = async (): Promise<RefreshOutcome> => {
+      const runWithCheck = async (): Promise<RefreshOutcome> => {
+        const current = await this.storage.getTokens();
+        if (!current?.refreshToken) {
+          return 'invalid';
+        }
+        // Another tab/request already rotated this refresh token while we waited for the lock
+        if (current.refreshToken !== staleRefreshToken) {
+          return 'refreshed';
+        }
+        return this.performRefreshHttp(current.refreshToken);
+      };
+
+      const webLocks =
+        typeof navigator !== 'undefined' &&
+        typeof (navigator as Navigator & { locks?: { request?: unknown } }).locks?.request ===
+          'function'
+          ? (
+              navigator as Navigator & {
+                locks: { request: <R>(name: string, cb: () => Promise<R>) => Promise<R> };
+              }
+            ).locks
+          : null;
+
+      if (webLocks) {
+        try {
+          return await webLocks.request('fintrack_token_refresh_lock', runWithCheck);
+        } catch {
+          return runWithCheck();
+        }
+      }
+
+      return runWithCheck();
+    };
+
+    const promise = exec().finally(() => {
+      this.refreshInFlight = null;
+    });
+    this.refreshInFlight = promise;
+    return promise;
+  }
+
+  private async performRefreshHttp(refreshToken: string): Promise<RefreshOutcome> {
     try {
       const res = await fetch(`${this.baseUrl}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refreshToken }),
       });
-      if (!res.ok) return false;
+
+      if (res.status === 401 || res.status === 403) {
+        return 'invalid';
+      }
+      if (!res.ok) {
+        return 'transient_error';
+      }
+
       const json = (await res.json()) as ApiResponse<{ tokens: AuthTokens }>;
-      if (!json.success) return false;
+      if (!json.success || !json.data?.tokens?.accessToken) {
+        return 'invalid';
+      }
+
       await this.storage.setTokens(json.data.tokens);
-      return true;
+      return 'refreshed';
     } catch {
-      return false;
+      return 'transient_error';
     }
   }
 
@@ -689,6 +851,7 @@ export class FinTrackApiClient {
     input: { conversationId?: string; message: string },
     onEvent: (event: AssistantSseEvent) => void,
   ): Promise<void> {
+    await this.ensureSession();
     const tokens = await this.storage.getTokens();
     const res = await fetch(`${this.baseUrl}/assistant/chat`, {
       method: 'POST',

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fingerprint, Moon, Sun } from 'lucide-react';
-import { apiClient } from '@/lib/api';
+import { apiClient, hasStoredSession } from '@/lib/api';
 import {
   clearClientCache,
   extractUserProfile,
@@ -34,13 +34,24 @@ export default function LoginPage() {
   const [biometricLoading, setBiometricLoading] = useState(false);
 
   useEffect(() => {
+    if (hasStoredSession()) {
+      apiClient
+        .ensureSession()
+        .then((ok) => {
+          if (ok) {
+            router.replace('/dashboard');
+          }
+        })
+        .catch(() => undefined);
+    }
+
     const hint = getStoredBiometricHint();
     if (hint?.email) {
       setBiometricHintEmail(hint.email);
       setEmail(hint.email);
     }
     void isPlatformBiometricAvailable().then(setBiometricSupported);
-  }, []);
+  }, [router]);
 
   function finishLogin(userObj: Record<string, unknown>) {
     const parsed = extractUserProfile(userObj);

@@ -57,7 +57,9 @@ export function getCachedProfile(): CachedUserProfile | null {
   if (memoryProfile) return memoryProfile;
   if (typeof window === 'undefined') return null;
   try {
-    const raw = window.sessionStorage.getItem(PROFILE_CACHE_KEY);
+    const raw =
+      window.localStorage.getItem(PROFILE_CACHE_KEY) ??
+      window.sessionStorage.getItem(PROFILE_CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedUserProfile;
     memoryProfile = parsed;
@@ -72,9 +74,12 @@ export function setCachedProfile(profile: CachedUserProfile | null): void {
   if (typeof window === 'undefined') return;
   try {
     if (!profile) {
+      window.localStorage.removeItem(PROFILE_CACHE_KEY);
       window.sessionStorage.removeItem(PROFILE_CACHE_KEY);
     } else {
-      window.sessionStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(profile));
+      const serialized = JSON.stringify(profile);
+      window.localStorage.setItem(PROFILE_CACHE_KEY, serialized);
+      window.sessionStorage.setItem(PROFILE_CACHE_KEY, serialized);
     }
   } catch {
     // ignore storage errors
@@ -109,6 +114,7 @@ export function clearClientCache(): void {
   try {
     window.sessionStorage.removeItem(DASHBOARD_CACHE_KEY);
     window.sessionStorage.removeItem(PROFILE_CACHE_KEY);
+    window.localStorage.removeItem(PROFILE_CACHE_KEY);
   } catch {
     // ignore
   }

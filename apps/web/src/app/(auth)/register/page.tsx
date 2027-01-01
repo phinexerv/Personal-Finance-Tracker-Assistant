@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiClient } from '@/lib/api';
+import { apiClient, hasStoredSession } from '@/lib/api';
 import {
   clearClientCache,
   extractUserProfile,
@@ -27,6 +27,17 @@ export default function RegisterPage() {
   const [otpCode, setOtpCode] = useState('');
   const [otpPreview, setOtpPreview] = useState<string | null>(null);
   const [registeredUser, setRegisteredUser] = useState<Record<string, unknown> | null>(null);
+
+  useEffect(() => {
+    if (step === 'form' && hasStoredSession()) {
+      apiClient
+        .ensureSession()
+        .then((ok) => {
+          if (ok) router.replace('/dashboard');
+        })
+        .catch(() => undefined);
+    }
+  }, [router, step]);
 
   function enterDashboard(userObj: Record<string, unknown>) {
     const parsed = extractUserProfile(userObj);
