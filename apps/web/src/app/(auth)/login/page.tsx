@@ -34,6 +34,7 @@ export default function LoginPage() {
   const [biometricHintEmail, setBiometricHintEmail] = useState<string | null>(null);
   const [biometricLoading, setBiometricLoading] = useState(false);
   const [nativeGoogleBridge, setNativeGoogleBridge] = useState(false);
+  const [nativeReturnUrl, setNativeReturnUrl] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -41,30 +42,50 @@ export default function LoginPage() {
     setNativeGoogleBridge(isBridge);
 
     // Terima token hasil login Google dari Chrome Custom Tabs kembali ke APK Android
-    const rawHash = window.location.hash.replace(/^#/, '');
-    if (rawHash.includes('native_callback=1')) {
+    // Mendukung baik query param (?native_callback=1&...) maupun hash (#native_callback=1&...)
+    const consumeNativeCallback = (): boolean => {
+      const searchParams = new URLSearchParams(window.location.search);
+      const rawHash = window.location.hash.replace(/^#/, '');
       const hashParams = new URLSearchParams(rawHash);
-      const accessToken = hashParams.get('access_token');
-      const refreshToken = hashParams.get('refresh_token');
+
+      const isCallback =
+        searchParams.get('native_callback') === '1' || hashParams.get('native_callback') === '1';
+      if (!isCallback) return false;
+
+      const accessToken = searchParams.get('access_token') || hashParams.get('access_token');
+      const refreshToken = searchParams.get('refresh_token') || hashParams.get('refresh_token');
       window.history.replaceState(null, '', '/login');
-      if (accessToken && refreshToken) {
-        clearClientCache();
-        saveWebTokens({ accessToken, refreshToken });
-        apiClient
-          .getMe()
-          .then((userObj) => {
-            const parsed = extractUserProfile(userObj);
-            if (parsed) updateProfile(parsed);
-          })
-          .catch(() => undefined)
-          .finally(() => {
-            void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
-            toast('Berhasil masuk dengan akun Google!', 'success');
-            router.replace('/dashboard');
-          });
-        return;
+
+      if (!accessToken || !refreshToken) return false;
+
+      clearClientCache();
+      saveWebTokens({ accessToken, refreshToken });
+      try {
+        window.sessionStorage.setItem('fintrack_auto_email_sync', '1');
+      } catch {
+        // ignore storage errors
       }
-    }
+      apiClient
+        .getMe()
+        .then((userObj) => {
+          const parsed = extractUserProfile(userObj);
+          if (parsed) updateProfile(parsed);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          void fetchDashboardDeduplicated(() => apiClient.getDashboard()).catch(() => undefined);
+          toast('Berhasil masuk dengan akun Google!', 'success');
+          router.replace('/dashboard');
+        });
+      return true;
+    };
+
+    if (consumeNativeCallback()) return undefined;
+
+    const onHashChange = () => {
+      consumeNativeCallback();
+    };
+    window.addEventListener('hashchange', onHashChange);
 
     if (!isBridge && hasStoredSession()) {
       apiClient
@@ -83,16 +104,27 @@ export default function LoginPage() {
       setEmail(hint.email);
     }
     void isPlatformBiometricAvailable().then(setBiometricSupported);
+
+    return () => {
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, [router, toast, updateProfile]);
 
   function finishLogin(userObj: Record<string, unknown>, tokens?: AuthTokens) {
+    const isBridgeNow =
+      nativeGoogleBridge ||
+      (typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('native_google') === '1');
+
     // Jika halaman ini dibuka dari APK Android via Chrome Custom Tabs, kembalikan token ke APK
-    if (nativeGoogleBridge && tokens?.accessToken && tokens?.refreshToken) {
+    if (isBridgeNow && tokens?.accessToken && tokens?.refreshToken) {
       const callbackUrl =
-        `id.financefleur.app://auth-callback#native_callback=1` +
+        `id.financefleur.app://auth-callback?native_callback=1` +
         `&access_token=${encodeURIComponent(tokens.accessToken)}` +
         `&refresh_token=${encodeURIComponent(tokens.refreshToken)}`;
-      window.location.replace(callbackUrl);
+      setNativeReturnUrl(callbackUrl);
+      toast('Login berhasil! Mengalihkan kembali ke aplikasi Finance Fleur...', 'success');
+      window.location.href = callbackUrl;
       return;
     }
 
@@ -115,7 +147,7 @@ export default function LoginPage() {
     try {
       clearClientCache();
       const res = await apiClient.login({ email: email.trim(), password, deviceName: 'Web Browser' });
-      finishLogin(res.user);
+      finishLogin(res.user, res.tokens);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Login gagal', 'error');
     } finally {
@@ -150,7 +182,7 @@ export default function LoginPage() {
         signature: assertion.signature,
         deviceName: assertion.deviceName,
       });
-      finishLogin(res.user);
+      finishLogin(res.user, res.tokens);
     } catch (err) {
       const msg =
         err instanceof Error
@@ -183,95 +215,120 @@ export default function LoginPage() {
             <BrandLogo size="lg" />
           </div>
           <p className="text-xs font-semibold text-primary">Personal Finance Assistant</p>
-          <h1 className="ios-title text-2xl mt-1">Masuk ke Finance Fleur</h1>
+          <h1 className="ios-title text-2xl mt-1">
+            {nativeGoogleBridge ? 'Login Google untuk Aplikasi' : 'Masuk ke Finance Fleur'}
+          </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Kelola rekening bank, e-wallet, anggaran &amp; target tabungan Anda
+            {nativeGoogleBridge
+              ? 'Pilih akun Google yang ada di perangkat Anda, lalu otomatis kembali ke aplikasi Finance Fleur'
+              : 'Kelola rekening bank, e-wallet, anggaran & target tabungan Anda'}
           </p>
         </div>
 
-        <form onSubmit={onSubmitPassword} className="space-y-4">
-          <div>
-            <label
-              htmlFor="email"
-              className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+        {nativeReturnUrl && (
+          <div className="rounded-2xl border border-income/30 bg-income/10 p-4 text-center space-y-3">
+            <p className="text-sm font-bold text-income">Login Google Berhasil!</p>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Tekan tombol di bawah jika aplikasi Finance Fleur belum terbuka otomatis.
+            </p>
+            <a
+              href={nativeReturnUrl}
+              className="inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#2528D0] to-[#6366F1] px-4 py-3 text-sm font-bold text-white shadow-md"
             >
-              Email
-            </label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="nama@email.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
-            />
-          </div>
-          <div>
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="password"
-                className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-              >
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-xs font-semibold text-primary hover:underline"
-              >
-                Lupa password?
-              </Link>
-            </div>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              placeholder="Masukkan password Anda"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <Button type="submit" disabled={loading} className="w-full" size="lg">
-            {loading ? 'Memproses...' : 'Masuk'}
-          </Button>
-        </form>
-
-        {/* Biometric Fingerprint / Face ID Quick Login */}
-        {biometricSupported && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            disabled={biometricLoading || loading}
-            onClick={() => void handleBiometricLogin()}
-            className="w-full"
-          >
-            <Fingerprint className="h-4 w-4 text-primary" />
-            <span>
-              {biometricLoading
-                ? 'Memverifikasi biometrik...'
-                : 'Masuk dengan Sidik Jari / Face ID'}
-            </span>
-          </Button>
-        )}
-
-        {/* Google & Facebook Social Login */}
-        {nativeGoogleBridge && (
-          <div className="rounded-2xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-center text-xs font-medium text-[var(--text-primary)]">
-            Pilih akun Google yang tersimpan di HP Anda di bawah ini untuk langsung masuk ke
-            aplikasi Finance Fleur.
+              Buka Aplikasi Finance Fleur
+            </a>
           </div>
         )}
-        <SocialLoginButtons
-          disabled={loading || biometricLoading}
-          nativeBridgeMode={nativeGoogleBridge}
-          onAuthSuccess={finishLogin}
-          onNotify={toast}
-        />
+
+        {nativeGoogleBridge ? (
+          !nativeReturnUrl && (
+            <SocialLoginButtons
+              disabled={loading || biometricLoading}
+              nativeBridgeMode
+              onAuthSuccess={finishLogin}
+              onNotify={toast}
+            />
+          )
+        ) : (
+          <>
+            <form onSubmit={onSubmitPassword} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="email"
+                  className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                >
+                  Email
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="nama@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="password"
+                    className="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                  >
+                    Password
+                  </label>
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Lupa password?
+                  </Link>
+                </div>
+                <input
+                  id="password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Masukkan password Anda"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-border px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <Button type="submit" disabled={loading} className="w-full" size="lg">
+                {loading ? 'Memproses...' : 'Masuk'}
+              </Button>
+            </form>
+
+            {/* Biometric Fingerprint / Face ID Quick Login */}
+            {biometricSupported && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                disabled={biometricLoading || loading}
+                onClick={() => void handleBiometricLogin()}
+                className="w-full"
+              >
+                <Fingerprint className="h-4 w-4 text-primary" />
+                <span>
+                  {biometricLoading
+                    ? 'Memverifikasi biometrik...'
+                    : 'Masuk dengan Sidik Jari / Face ID'}
+                </span>
+              </Button>
+            )}
+
+            {/* Google & Facebook Social Login */}
+            <SocialLoginButtons
+              disabled={loading || biometricLoading}
+              onAuthSuccess={finishLogin}
+              onNotify={toast}
+            />
+          </>
+        )}
 
         <div className="space-y-1.5 pt-1 text-center text-sm text-[var(--text-secondary)]">
           <p>

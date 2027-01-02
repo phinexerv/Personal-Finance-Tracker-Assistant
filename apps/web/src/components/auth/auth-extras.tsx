@@ -301,7 +301,7 @@ export function SocialLoginButtons({
         }
         apiClient
           .facebookLogin(token, 'Web Facebook')
-          .then((res) => onAuthSuccessRef.current(res.user))
+          .then((res) => onAuthSuccessRef.current(res.user, res.tokens))
           .catch((err) =>
             onNotifyRef.current(
               err instanceof Error ? err.message : 'Login Facebook gagal',
