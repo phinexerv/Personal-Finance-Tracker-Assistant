@@ -235,35 +235,52 @@ export class ReportsService {
       }
     }
 
+    const UNCATEGORIZED_KEY = '__UNCATEGORIZED__';
     let incomeDec = new Decimal(0);
     let expenseDec = new Decimal(0);
+    let expenseLast30DaysDec = new Decimal(0);
     const spentByCatDec = new Map<string, Decimal>();
+    const spentByCatLast30Days = new Map<string, Decimal>();
+    const spentByMonthByCat = new Map<string, Map<string, Decimal>>();
     const monthStartMs = monthStart.getTime();
     const monthEndMs = monthEnd.getTime();
+    const last30StartMs = endDayUtcMs - 30 * DAY_MS + 1;
 
     for (const tx of trendTxRaw) {
       const val = new Decimal(tx.baseAmount.toString());
       const txMs = tx.date.getTime();
+      const catKey = tx.categoryId ?? UNCATEGORIZED_KEY;
 
       if (txMs >= monthStartMs && txMs <= monthEndMs) {
         if (tx.type === 'INCOME') {
           incomeDec = incomeDec.plus(val);
         } else if (tx.type === 'EXPENSE') {
           expenseDec = expenseDec.plus(val);
-          if (tx.categoryId) {
-            spentByCatDec.set(
-              tx.categoryId,
-              (spentByCatDec.get(tx.categoryId) ?? new Decimal(0)).plus(val),
-            );
-          }
+          spentByCatDec.set(catKey, (spentByCatDec.get(catKey) ?? new Decimal(0)).plus(val));
         }
+      }
+
+      if (tx.type === 'EXPENSE' && txMs >= last30StartMs && txMs <= monthEndMs) {
+        expenseLast30DaysDec = expenseLast30DaysDec.plus(val);
+        spentByCatLast30Days.set(
+          catKey,
+          (spentByCatLast30Days.get(catKey) ?? new Decimal(0)).plus(val),
+        );
       }
 
       const key = `${tx.date.getUTCFullYear()}-${String(tx.date.getUTCMonth() + 1).padStart(2, '0')}`;
       const bucket = monthlyBuckets.get(key);
       if (bucket) {
         if (tx.type === 'INCOME') bucket.income = bucket.income.plus(val);
-        if (tx.type === 'EXPENSE') bucket.expense = bucket.expense.plus(val);
+        if (tx.type === 'EXPENSE') {
+          bucket.expense = bucket.expense.plus(val);
+          let monthCatMap = spentByMonthByCat.get(key);
+          if (!monthCatMap) {
+            monthCatMap = new Map<string, Decimal>();
+            spentByMonthByCat.set(key, monthCatMap);
+          }
+          monthCatMap.set(catKey, (monthCatMap.get(catKey) ?? new Decimal(0)).plus(val));
+        }
       }
 
       for (const ob of oneMonthBuckets) {
@@ -322,21 +339,44 @@ export class ReportsService {
           .toNumber();
 
     // 3. Pengeluaran per kategori (terurut menurun)
+    // Prioritas: Bulan ini -> 30 Hari Terakhir (saat baru masuk awal bulan) -> Bulan aktif terakhir
     const catMap = new Map(categories.map((c) => [c.id, c]));
-    const expenseByCategory = Array.from(spentByCatDec.entries())
+    let activeSpentMap = spentByCatDec;
+    let activeTotalExpense = expenseDec;
+    let expensePeriodLabel = `${MONTH_LABELS_ID[month - 1]} ${year}`;
+
+    if (activeSpentMap.size === 0 && spentByCatLast30Days.size > 0) {
+      activeSpentMap = spentByCatLast30Days;
+      activeTotalExpense = expenseLast30DaysDec;
+      expensePeriodLabel = '30 Hari Terakhir';
+    } else if (activeSpentMap.size === 0) {
+      const orderedBuckets = Array.from(monthlyBuckets.values()).reverse();
+      for (const b of orderedBuckets) {
+        const mMap = spentByMonthByCat.get(b.period);
+        if (mMap && mMap.size > 0 && b.expense.greaterThan(0)) {
+          activeSpentMap = mMap;
+          activeTotalExpense = b.expense;
+          expensePeriodLabel = b.label;
+          break;
+        }
+      }
+    }
+
+    const expenseByCategory = Array.from(activeSpentMap.entries())
       .sort((a, b) => b[1].comparedTo(a[1]))
-      .map(([categoryId, amountDec]) => {
-        const cat = catMap.get(categoryId);
-        const percentage = expenseDec.isZero()
+      .map(([catKey, amountDec]) => {
+        const isUncategorized = catKey === UNCATEGORIZED_KEY;
+        const cat = isUncategorized ? undefined : catMap.get(catKey);
+        const percentage = activeTotalExpense.isZero()
           ? 0
           : amountDec
-              .dividedBy(expenseDec)
+              .dividedBy(activeTotalExpense)
               .times(100)
               .toDecimalPlaces(1, Decimal.ROUND_HALF_UP)
               .toNumber();
         return {
-          categoryId,
-          name: cat?.name ?? 'Tanpa Kategori',
+          categoryId: isUncategorized ? null : catKey,
+          name: cat?.name ?? 'Pengeluaran Lainnya',
           color: cat?.color ?? '#64748B',
           icon: cat?.icon ?? 'tag',
           amount: toFixedMoneyString(amountDec),
@@ -388,6 +428,7 @@ export class ReportsService {
         savingsRate,
       },
       expenseByCategory,
+      expensePeriodLabel,
       oneMonthTrend,
       sixMonthTrend,
       twelveMonthTrend,

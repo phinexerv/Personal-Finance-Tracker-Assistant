@@ -60,6 +60,7 @@ interface DashboardData {
     amount: string;
     percentage: number;
   }>;
+  expensePeriodLabel?: string;
   oneMonthTrend?: TrendPoint[];
   sixMonthTrend: TrendPoint[];
   twelveMonthTrend?: TrendPoint[];
@@ -195,7 +196,8 @@ export default function DashboardPage() {
       setLoading(true);
     }
 
-    fetchDashboardDeduplicated(() => apiClient.getDashboard())
+    const now = new Date();
+    fetchDashboardDeduplicated(() => apiClient.getDashboard(now.getMonth() + 1, now.getFullYear()))
       .then((dashRes) => {
         if (!active) return;
         const typed = dashRes as unknown as DashboardData;
@@ -720,6 +722,7 @@ export default function DashboardPage() {
           <MonthlyExpensesCard
             categories={data.expenseByCategory}
             currency={data.currency}
+            periodLabel={data.expensePeriodLabel}
           />
 
           {data.budgets.length > 0 && (

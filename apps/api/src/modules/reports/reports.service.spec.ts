@@ -6,8 +6,11 @@ describe('ReportsService', () => {
   const prismaMock = {
     user: { findUnique: vi.fn() },
     account: { findMany: vi.fn() },
+    category: { findMany: vi.fn() },
+    budget: { findMany: vi.fn() },
+    bill: { findMany: vi.fn() },
     goal: { findMany: vi.fn() },
-    transaction: { findMany: vi.fn() },
+    transaction: { findMany: vi.fn(), findFirst: vi.fn() },
   };
   const budgetsMock = { findForPeriod: vi.fn() };
 
@@ -66,5 +69,58 @@ describe('ReportsService', () => {
     expect(Buffer.isBuffer(pdf)).toBe(true);
     expect(pdf.subarray(0, 4).toString('ascii')).toBe('%PDF');
     expect(pdf.length).toBeGreaterThan(5000);
+  });
+
+  it('falls back to last 30 days and includes uncategorized expenses in Pengeluaran Bulanan', async () => {
+    prismaMock.user.findUnique.mockResolvedValue({
+      fullName: 'Ardent',
+      email: 'ardent@financefleur.id',
+      avatarUrl: null,
+      defaultCurrency: 'IDR',
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    });
+    prismaMock.account.findMany.mockResolvedValue([
+      {
+        currency: 'IDR',
+        initialBalance: new Prisma.Decimal('1000000.00'),
+        currentBalance: new Prisma.Decimal('800000.00'),
+        includeInNetWorth: true,
+        createdAt: new Date('2026-12-01T00:00:00Z'),
+      },
+    ]);
+    prismaMock.category.findMany.mockResolvedValue([
+      { id: 'cat-food', name: 'Makan & Minum', color: '#EA580C', icon: 'utensils' },
+    ]);
+    // Awal bulan Jan 2027 belum ada transaksi, tapi akhir Des 2026 (dalam 30 hari terakhir) ada pengeluaran
+    const nowYear = new Date().getUTCFullYear();
+    const nowMonth = new Date().getUTCMonth() + 1;
+    const prevMonthDate = new Date(Date.UTC(nowYear, nowMonth - 2, 20, 10, 0, 0));
+
+    prismaMock.transaction.findMany
+      .mockResolvedValueOnce([
+        {
+          type: 'EXPENSE',
+          baseAmount: new Prisma.Decimal('150000.00'),
+          date: prevMonthDate,
+          categoryId: 'cat-food',
+        },
+        {
+          type: 'EXPENSE',
+          baseAmount: new Prisma.Decimal('50000.00'),
+          date: prevMonthDate,
+          categoryId: null,
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    prismaMock.transaction.findFirst.mockResolvedValue({ date: prevMonthDate });
+    prismaMock.budget.findMany.mockResolvedValue([]);
+    prismaMock.bill.findMany.mockResolvedValue([]);
+
+    const dash = await service.getDashboard('user-1', nowMonth, nowYear);
+    expect(dash.expenseByCategory.length).toBe(2);
+    expect(dash.expenseByCategory[0].name).toBe('Makan & Minum');
+    expect(dash.expenseByCategory[0].percentage).toBe(75);
+    expect(dash.expenseByCategory[1].name).toBe('Pengeluaran Lainnya');
+    expect(dash.expenseByCategory[1].percentage).toBe(25);
   });
 });

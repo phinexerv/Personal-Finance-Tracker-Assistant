@@ -161,9 +161,11 @@ export function FinancialPerformanceBanner({ percentage }: { percentage: number 
 export function MonthlyExpensesCard({
   categories,
   currency,
+  periodLabel,
 }: {
   categories: Array<{ name: string; amount: string; percentage: number; color: string }>;
   currency: string;
+  periodLabel?: string;
 }) {
   const { displayMoney } = useAppContext();
   const top3 = categories.slice(0, 3);
@@ -176,23 +178,34 @@ export function MonthlyExpensesCard({
 
   return (
     <Card>
-      <div className="flex items-center justify-between">
-        <h2 className="ios-title text-base">Pengeluaran Bulanan</h2>
-        <Link href="/transactions" className="text-xs font-semibold text-primary hover:underline">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="ios-title text-base truncate">Pengeluaran Bulanan</h2>
+          {periodLabel && (
+            <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+              {periodLabel}
+            </span>
+          )}
+        </div>
+        <Link href="/transactions" className="shrink-0 text-xs font-semibold text-primary hover:underline">
           Detail
         </Link>
       </div>
 
       {top3.length === 0 ? (
         <p className="py-8 text-center text-sm text-[var(--text-secondary)]">
-          Belum ada pengeluaran bulan ini.
+          Belum ada pengeluaran tercatat.
         </p>
       ) : (
-        <div className="mt-4 grid grid-cols-3 gap-3 items-end">
+        <div
+          className={`mt-4 grid gap-3 items-end ${
+            top3.length === 1 ? 'grid-cols-1' : top3.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+          }`}
+        >
           {top3.map((cat, idx) => {
             const heightPx = Math.max(26, Math.min(72, Math.round((cat.percentage / 100) * 85 + 22)));
             return (
-              <div key={cat.name} className="min-w-0">
+              <div key={`${cat.name}-${idx}`} className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
